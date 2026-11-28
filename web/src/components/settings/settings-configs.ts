@@ -460,6 +460,7 @@ export const EXISTING_LINKS: ExistingLink[] = [
   { group: "Operations", label: "Invoice Customization", copy: "Invoice template, prefix and branding.", href: "/setup/others/settings?section=invoices" },
   { group: "Operations", label: "Units of Measure", copy: "Count, weight, volume and pack units.", href: "/setup/items/units" },
   { group: "Operations", label: "Promotions & Loyalty", copy: "Discount campaigns and loyalty programme.", href: "/setup/sales-promotion" },
+  { group: "Operations", label: "Ad Screen", copy: "Upload, schedule, update and resolve the ads shown on POS tills and Price Check.", href: "/settings/ad-screen" },
   { group: "Administration & Data", label: "Data Export", copy: "Export your data for backup or migration.", href: "/setup/others/export" },
   { group: "My account", label: "My profile", copy: "Your sign-in details, profile picture, and account profile.", href: "/profile" },
   { group: "My account", label: "Password & lock", copy: "Change your password, set idle lock and review security activity.", href: "/setup/others/settings?section=security" },

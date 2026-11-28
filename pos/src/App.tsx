@@ -86,6 +86,7 @@ import { normalizeTillProduct } from "./lib/till-code";
 import { TablesScreen } from "./screens/tables/TablesScreen";
 import { RoomsScreen } from "./screens/rooms/RoomsScreen";
 import { KitchenHome } from "./screens/kitchen/KitchenHome";
+import { AdsScreen } from "./components/AdsScreen";
 import { startHqOrgSync } from "./lib/hq-settings-sync";
 import { bestPromotion, loadPromotions, type PromotionRecord } from "./lib/promotions";
 import { useHardwareHex } from "./lib/device-hex";
@@ -111,7 +112,7 @@ import {
   recordShiftSale,
 } from "./lib/session";
 
-type Screen = "home" | "items" | "payment" | "split" | "paid" | "kds" | "settings" | "saved";
+type Screen = "home" | "items" | "payment" | "split" | "paid" | "kds" | "settings" | "saved" | "ads";
 type Gate =
   | "print-shift"
   | "close-shift"

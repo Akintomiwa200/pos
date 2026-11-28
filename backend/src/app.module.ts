@@ -34,6 +34,8 @@ import { DataTransferModule } from './data-transfer/data-transfer.module';
 
 import { SystemBackupModule } from './system-backup/system-backup.module';
 
+import { AdsModule } from './ads/ads.module';
+
 @Module({
   imports: [
     DbModule,
@@ -63,6 +65,7 @@ import { SystemBackupModule } from './system-backup/system-backup.module';
     PoliciesModule,
     DataTransferModule,
     SystemBackupModule,
+    AdsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

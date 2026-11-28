@@ -5,6 +5,7 @@ import {
   CookingPot,
   Home,
   LayoutGrid,
+  MonitorPlay,
   Power,
   Settings,
   ShoppingCart,
@@ -20,7 +21,8 @@ export type NavId =
   | "items"
   | "saved"
   | "orders"
-  | "kds";
+  | "kds"
+  | "ads";
 
 type Props = {
   active: NavId;
@@ -57,6 +59,7 @@ const NAV_LABEL: Record<NavId, string> = {
   saved: "saved",
   orders: "orders",
   kds: "kds",
+  ads: "ads",
 };
 
 const PRODUCT_NAV: Record<TillProduct, { id: NavId; icon: typeof Home }[]> = {
@@ -93,7 +96,11 @@ export function Sidebar({
   onSettings,
   onLogout,
 }: Props) {
-  const items = [...PRODUCT_NAV[product], { id: "kds" as NavId, icon: ChefHat }];
+  const items = [
+    ...PRODUCT_NAV[product],
+    { id: "kds" as NavId, icon: ChefHat },
+    { id: "ads" as NavId, icon: MonitorPlay },
+  ];
 
   return (
     <aside className="nav-wrap">

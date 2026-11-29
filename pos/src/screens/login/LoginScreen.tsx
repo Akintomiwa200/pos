@@ -225,7 +225,7 @@ export function LoginScreen({ onLogin, banner }: Props) {
           ) : (
             <form onSubmit={(event) => void submitPassword(event)}>
               <h1>Sign in</h1>
-              <p>Use a till username and password to open this till.</p>
+              <p>Use your HQ or till username and password to open this till.</p>
               {banner ? <p className="login-banner">{banner}</p> : null}
               <label>
                 Username

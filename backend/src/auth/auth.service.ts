@@ -20,7 +20,7 @@ export class AuthService {
     const user = await this.staff.consolePosUser(session.user);
     if (!user) {
       throw new UnauthorizedException(
-        "This HQ account is not registered on this till. Ask an administrator to set a Till PIN for it in HQ.",
+        "This HQ account cannot open a till on this device.",
       );
     }
     return {

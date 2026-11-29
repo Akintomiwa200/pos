@@ -10,7 +10,7 @@ export class StaffController {
     return this.staff.list();
   }
 
-  /** Only explicitly configured till users; Super Admin is never included. */
+  /** Explicit till users only; Super Admin, admin and manager are hidden from the pick-list. */
   @Get("login-roster")
   loginRoster() {
     return this.staff.listLoginRoster();

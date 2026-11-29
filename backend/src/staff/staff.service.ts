@@ -92,7 +92,7 @@ function fromRecord(row: DirectoryRecord): StaffUser {
   };
 }
 
-/** Admin and manager identities are HQ-only — they never appear on a till login list. */
+/** Admin and manager identities are hidden from the till's pick-list. */
 function isAdminOrManager(user: StaffUser) {
   const label = (user.roleName ?? "")
     .trim()
@@ -103,11 +103,7 @@ function isAdminOrManager(user: StaffUser) {
 
 /** Only explicitly configured till users can appear in, or use, POS login. */
 function canPosLogin(user: StaffUser) {
-  return (
-    Boolean(user.posLogin) &&
-    !isSuperAdmin({ roleName: user.roleName }) &&
-    !isAdminOrManager(user)
-  );
+  return Boolean(user.posLogin) && !isSuperAdmin({ roleName: user.roleName });
 }
 
 @Injectable()
@@ -275,17 +271,19 @@ export class StaffService {
   }
 
   async listLoginRoster() {
-    return (await this.posUsers()).map(publicStaff);
+    return (await this.posUsers())
+      .filter((user) => !isAdminOrManager(user))
+      .map(publicStaff);
   }
 
   /**
-   * An HQ account may only open the till when it has a saved Till PIN (or is
-   * linked to a staff record explicitly configured as a till user).
-   * Super Admin is always rejected.
+   * Resolve an HQ session to a till identity. Any active HQ account can open
+   * the till with its HQ password; a saved Till PIN additionally registers it
+   * for the PIN picker. Super Admin is always rejected.
    */
   async consolePosUser(user: WebUserLike): Promise<StaffUser | undefined> {
     if (isSuperAdmin(user)) return undefined;
-    const roster = await this.posUsers();
+    const roster = await this.users();
     const email = (user.email ?? "").trim().toLowerCase();
     const username = (user.username ?? "").trim().toLowerCase();
     return roster.find(

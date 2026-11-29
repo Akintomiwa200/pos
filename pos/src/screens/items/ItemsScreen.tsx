@@ -124,9 +124,18 @@ export function ItemsScreen({
   const visibleItems = useMemo(() => {
     if (category === "combos" && filterCategories === null) return [];
     const lowQty = Math.max(0, settings.lowStockQty);
+    // If the catalogue has no categories at all, showing nothing would make the
+    // till unusable. Uncategorised items stay visible until real categories exist.
+    const hasCategorizedItems = items.some((item) => item.category.trim());
     const rows = items.filter((item) => {
       if (settings.hiddenCategories.includes(item.category)) return false;
-      if (!settings.allowUncategorized && !item.category.trim()) return false;
+      if (
+        !settings.allowUncategorized &&
+        !item.category.trim() &&
+        hasCategorizedItems
+      ) {
+        return false;
+      }
       if (activeCategory.length > 0 && !activeCategory.includes(item.category)) {
         return false;
       }
@@ -311,7 +320,9 @@ export function ItemsScreen({
 
   function pickChip(name: string) {
     onCategory(name);
-    setFilterCategories(null);
+    // "All" is a true reset — stale stock/price/sort filters must not hide items.
+    if (name === "all") resetFilters();
+    else setFilterCategories(null);
   }
 
   const filteredOut = items.length > 0 && visibleItems.length === 0;

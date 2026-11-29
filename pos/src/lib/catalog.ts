@@ -62,28 +62,33 @@ export function useCatalog() {
   useEffect(() => {
     let source: EventSource | null = null;
     let cancelled = false;
+    const cached = readOfflineCatalog();
 
     if (mode === "offline") {
-      setItems(readOfflineCatalog());
+      setItems(cached);
       setLive(false);
-      return () => {
-        cancelled = true;
-      };
     }
 
+    // Always attempt a fresh catalog, even in offline mode: an expired or empty
+    // offline snapshot must not leave the till with a blank product grid.
     fetch(apiUrl("/api/catalog/items"))
       .then((response) => {
         if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
         return response.json() as Promise<CatalogItem[]>;
       })
       .then((data) => {
-        if (!cancelled && Array.isArray(data) && data.length) {
+        if (cancelled) return;
+        if (Array.isArray(data) && data.length) {
           setItems(data);
           cacheOfflineCatalog(data);
-        } else if (!cancelled && mode === "online") setItems([]);
+        } else if (mode === "online") {
+          setItems([]);
+        }
       })
       .catch(() => {
-        if (!cancelled && mode === "online") setItems([]);
+        if (cancelled) return;
+        if (mode === "online") setItems([]);
+        else setItems((current) => (current.length ? current : cached));
       });
 
     source = new EventSource(apiUrl("/api/catalog/stream"));

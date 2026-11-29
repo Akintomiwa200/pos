@@ -89,15 +89,14 @@ export function useCombos() {
   useEffect(() => {
     let source: EventSource | null = null;
     let cancelled = false;
+    const cached = readOfflineCombos();
 
     if (mode === "offline") {
-      setCombos(readOfflineCombos());
+      setCombos(cached);
       setLive(false);
-      return () => {
-        cancelled = true;
-      };
     }
 
+    // Try HQ even in offline mode so an expired cache cannot blank the grid.
     fetch(apiUrl("/api/combos"))
       .then((response) => {
         if (!response.ok) throw new Error(`Combo request failed (${response.status})`);
@@ -110,7 +109,7 @@ export function useCombos() {
         }
       })
       .catch(() => {
-        /* the stream snapshot reconciles once connected */
+        if (!cancelled) setCombos((current) => (current.length ? current : cached));
       });
 
     source = new EventSource(apiUrl("/api/combos/stream"));

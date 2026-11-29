@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { MonitorPlay } from "lucide-react";
 import { adImageSrc, usePosAds, type ScreenAd } from "../lib/ads";
 
 function Slide({ ad }: { ad: ScreenAd }) {
@@ -29,7 +28,8 @@ function Slide({ ad }: { ad: ScreenAd }) {
   );
 }
 
-export function AdsScreen({ onExit }: { onExit: () => void }) {
+/** HQ ad rotation for the customer display. It has no cashier controls. */
+export function AdsScreen() {
   const resolution = usePosAds();
   const [index, setIndex] = useState(0);
 
@@ -49,22 +49,7 @@ export function AdsScreen({ onExit }: { onExit: () => void }) {
 
   const ad = resolution.ads[index] ?? resolution.ads[0];
   return (
-    <div className="ads-screen">
-      <div className="ads-screen-top">
-        <div>
-          <p className="ad-kicker">Display screen</p>
-          <h1>Ad screen</h1>
-          <p>
-            {resolution.source === "hq"
-              ? `Live HQ rotation · ${resolution.ads.length} ad${resolution.ads.length === 1 ? "" : "s"}`
-              : "HQ is unreachable — showing built-in samples."}
-          </p>
-        </div>
-        <button className="ads-exit" onClick={onExit}>
-          Back to till
-        </button>
-      </div>
-
+    <div className="customer-ads">
       {ad ? <Slide ad={ad} /> : null}
 
       {resolution.ads.length > 1 ? (
@@ -82,12 +67,9 @@ export function AdsScreen({ onExit }: { onExit: () => void }) {
         </div>
       ) : null}
 
-      <div className="ads-empty-state">
-        <MonitorPlay size={18} />
-        <span>
-          Configure artwork, timing and screens in HQ → Settings → Ad Screen. Changes reach this till live.
-        </span>
-      </div>
+      {resolution.offline ? (
+        <div className="customer-ads-status">HQ unavailable · cached ad rotation</div>
+      ) : null}
     </div>
   );
 }

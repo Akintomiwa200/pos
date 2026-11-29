@@ -86,9 +86,9 @@ import { normalizeTillProduct } from "./lib/till-code";
 import { TablesScreen } from "./screens/tables/TablesScreen";
 import { RoomsScreen } from "./screens/rooms/RoomsScreen";
 import { KitchenHome } from "./screens/kitchen/KitchenHome";
-import { AdsScreen } from "./components/AdsScreen";
 import { startHqOrgSync } from "./lib/hq-settings-sync";
 import { bestPromotion, loadPromotions, type PromotionRecord } from "./lib/promotions";
+import { publishCustomerState } from "./lib/customer-display";
 import { useHardwareHex } from "./lib/device-hex";
 import {
   getPrinterGeometry,
@@ -112,7 +112,7 @@ import {
   recordShiftSale,
 } from "./lib/session";
 
-type Screen = "home" | "items" | "payment" | "split" | "paid" | "kds" | "settings" | "saved" | "ads";
+type Screen = "home" | "items" | "payment" | "split" | "paid" | "kds" | "settings" | "saved";
 type Gate =
   | "print-shift"
   | "close-shift"
@@ -391,6 +391,56 @@ export default function App() {
   const tillClosed = needsActivation || !activeTill.paired || !activeTill.active;
   const shiftLocked = Boolean(needsShift && settings.requireOpenShift) || tillClosed;
   const empty = cart.length === 0;
+
+  // The customer display sees a sanitised, live view of this transaction.
+  // Every cart mutation funnels through `cart`, so this one effect keeps it in sync.
+  const customerLines = useMemo(
+    () =>
+      cart.map((line) => ({
+        id: line.id,
+        name: line.name,
+        quantity: line.quantity,
+        unitLabel: line.unitLabel,
+        lineTotalMinor: Math.round(line.quantity * line.unitPriceMinor),
+      })),
+    [cart],
+  );
+
+  useEffect(() => {
+    publishCustomerState({
+      phase: receipt ? "paid" : cart.length ? "sale" : "idle",
+      lines: customerLines,
+      totals: {
+        subtotalMinor: totals.subtotalMinor,
+        discountMinor: totals.discountMinor,
+        serviceMinor: totals.serviceMinor,
+        vatMinor: totals.vatMinor,
+        totalMinor: receipt ? receipt.totalMinor : totals.totalMinor,
+      },
+      currency: settings.currency || "NGN",
+      storeName: settings.storeName,
+      logoUrl: settings.receiptShowLogo ? settings.companyLogoUrl : "",
+      accent: settings.receiptBrandColor || "#ec4899",
+      ticketId: receipt?.ticketId ?? checkout?.ticketId ?? "",
+      paidAt: receipt?.paidAt ?? null,
+    });
+  }, [
+    cart.length,
+    checkout?.ticketId,
+    customerLines,
+    receipt,
+    settings.companyLogoUrl,
+    settings.currency,
+    settings.receiptBrandColor,
+    settings.receiptShowLogo,
+    settings.storeName,
+    totals.discountMinor,
+    totals.serviceMinor,
+    totals.subtotalMinor,
+    totals.totalMinor,
+    totals.vatMinor,
+  ]);
+
   const activeTable = floor.find((table) => table.id === activeTableId) ?? null;
   const activeRoom = rooms.find((room) => room.id === activeRoomId) ?? null;
   const activeTicket = tickets.find((ticket) => ticket.id === activeTicketId) ?? null;

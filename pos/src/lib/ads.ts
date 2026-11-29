@@ -25,6 +25,8 @@ export type AdResolution = {
   source: "hq" | "fallback";
 };
 
+export type LiveAdResolution = AdResolution & { offline: boolean };
+
 const CACHE_KEY = "pos.ads.v1";
 
 const FALLBACK: ScreenAd[] = [
@@ -80,13 +82,14 @@ export function adImageSrc(imageUrl: string | null): string | null {
 }
 
 /** Live HQ resolution with a cached fallback so a disconnected till still has an ad screen. */
-export function usePosAds() {
+export function usePosAds(): LiveAdResolution {
   const [resolution, setResolution] = useState<AdResolution>(() => ({
     screen: "pos",
     ads: FALLBACK,
     resolvedAt: "",
     source: "fallback",
   }));
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
     let stopped = false;
@@ -99,13 +102,16 @@ export function usePosAds() {
         .then((next: AdResolution) => {
           if (stopped || !Array.isArray(next.ads) || next.ads.length === 0) return;
           setResolution(next);
+          setOffline(false);
           try {
             window.localStorage.setItem(CACHE_KEY, JSON.stringify(next));
           } catch {
             // Storage is optional; the screen still works from memory.
           }
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (!stopped) setOffline(true);
+        });
     };
 
     refresh();
@@ -129,5 +135,5 @@ export function usePosAds() {
     };
   }, []);
 
-  return resolution;
+  return { ...resolution, offline };
 }

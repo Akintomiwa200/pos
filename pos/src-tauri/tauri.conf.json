@@ -17,6 +17,14 @@
         "width": 1280,
         "height": 800,
         "resizable": true
+      },
+      {
+        "label": "customer",
+        "title": "Customer Display",
+        "url": "/?display=customer",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
       }
     ],
     "security": {

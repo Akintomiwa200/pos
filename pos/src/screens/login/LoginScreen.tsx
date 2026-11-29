@@ -3,6 +3,7 @@ import { ChevronDown, Delete } from "lucide-react";
 import { toast } from "sonner";
 import { LoginHero } from "../../components/login/LoginHero";
 import { listStaff, loginWithPassword, loginWithPin } from "../../lib/session";
+import { normalizeLegacyBranding } from "../../lib/store-settings";
 import type { StaffUser } from "../../lib/staff";
 import { useStoreSettings } from "../../lib/use-store-settings";
 
@@ -18,6 +19,14 @@ function roleCopy(row: StaffUser) {
   if (row.role === "admin") return "Manager";
   if (row.role === "supervisor") return "Supervisor";
   return "Cashier";
+}
+
+function canSignInOnTill(row: StaffUser) {
+  const label = (row.roleName ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return row.role !== "admin" && !label.includes("admin") && !label.includes("manager");
 }
 
 export function LoginScreen({ onLogin, banner }: Props) {
@@ -37,8 +46,9 @@ export function LoginScreen({ onLogin, banner }: Props) {
     void listStaff()
       .then((rows) => {
         if (cancelled) return;
-        setRoster(rows);
-        setStaffId((current) => current || rows[0]?.id || "");
+        const tillUsers = rows.filter(canSignInOnTill);
+        setRoster(tillUsers);
+        setStaffId((current) => current || tillUsers[0]?.id || "");
       })
       .catch(() => undefined);
     return () => {
@@ -256,7 +266,8 @@ export function LoginScreen({ onLogin, banner }: Props) {
           )}
         </div>
         <p className="login-legal">
-          © {new Date().getFullYear()} {settings.companyLegalName.trim() || brand}
+          © {new Date().getFullYear()}{" "}
+          {normalizeLegacyBranding(settings.companyLegalName.trim()) || "techbyte"}
         </p>
       </section>
     </div>

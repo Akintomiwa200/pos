@@ -2048,12 +2048,23 @@ button {
 .login-hero {
   position: relative;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 56px 48px 36px;
-  background: #ff5722;
-  color: #fff;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 1em;
+  margin: 0;
+  background: #fff;
+}
+
+.login-hero-image {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 18px;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .login-hero-blob {
@@ -2460,16 +2471,17 @@ button {
   }
 
   .login-hero {
-    min-height: 280px;
-    padding: 32px 24px 24px;
+    min-height: 260px;
+    height: 38vh;
+    max-height: 420px;
+    padding: 1em;
   }
 
-  .login-hero-title {
-    max-width: none;
-  }
-
-  .login-hero-stage {
-    min-height: 200px;
+  .login-hero-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 14px;
   }
 }
 
@@ -5087,39 +5099,6 @@ button {
   border-color: #ff5722;
   background: #ffffff;
   box-shadow: 0 0 0 3px rgba(255, 87, 34, 0.15);
-}
-
-.till-pin-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.till-pin-hint {
-  color: #94a3b8;
-  font-size: 12px;
-  text-align: center;
-}
-
-.till-pin-paste-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 12px;
-  border: 1px solid rgba(255, 87, 34, 0.3);
-  border-radius: 8px;
-  background: rgba(255, 87, 34, 0.06);
-  color: #ff5722;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.till-pin-paste-btn:hover {
-  background: rgba(255, 87, 34, 0.14);
 }
 
 /* Radio Stack (Screenshot 2) */

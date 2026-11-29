@@ -92,9 +92,22 @@ function fromRecord(row: DirectoryRecord): StaffUser {
   };
 }
 
+/** Admin and manager identities are HQ-only — they never appear on a till login list. */
+function isAdminOrManager(user: StaffUser) {
+  const label = (user.roleName ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return user.role === "admin" || label.includes("admin") || label.includes("manager");
+}
+
 /** Only explicitly configured till users can appear in, or use, POS login. */
 function canPosLogin(user: StaffUser) {
-  return Boolean(user.posLogin) && !isSuperAdmin({ roleName: user.roleName });
+  return (
+    Boolean(user.posLogin) &&
+    !isSuperAdmin({ roleName: user.roleName }) &&
+    !isAdminOrManager(user)
+  );
 }
 
 @Injectable()

@@ -10,7 +10,6 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  Clipboard,
   Clock3,
   Copy,
   Download,
@@ -74,6 +73,13 @@ const REASON_MESSAGES: Record<TillBlockReason, { title: string; desc: string }> 
   },
 };
 
+function extractLicenseKey(raw: string): string {
+  const grouped = raw.match(/\b[0-9a-f]{4}(?:[-\s]?[0-9a-f]{4}){3}\b/i);
+  if (grouped) return normalizeTillCode(grouped[0]);
+  const compact = raw.replace(/[^0-9a-fA-F]/g, "").toUpperCase();
+  return compact.length === 16 ? normalizeTillCode(compact) : "";
+}
+
 export function TillSetupScreen({ reason, message, till, onActivated }: Props) {
   const settings = useStoreSettings();
   const { hex } = useHardwareHex();
@@ -83,7 +89,7 @@ export function TillSetupScreen({ reason, message, till, onActivated }: Props) {
   const [step, setStep] = useState<Step>(() => {
     return reason === "unconfigured" ? "signin" : "license";
   });
-  const [licenseMode, setLicenseMode] = useState<LicenseMode>("automatic");
+  const [licenseMode, setLicenseMode] = useState<LicenseMode>("manual");
   const [manualTab, setManualTab] = useState<ManualTab>("activate");
 
   // Form inputs
@@ -101,6 +107,7 @@ export function TillSetupScreen({ reason, message, till, onActivated }: Props) {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pinRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const licenseModeTouched = useRef(false);
   const brand = settings.storeName.trim() || "POS Terminal";
   const licenseDigits = normalizeTillCode(code).replace(/-/g, "");
 
@@ -111,6 +118,33 @@ export function TillSetupScreen({ reason, message, till, onActivated }: Props) {
       setLicensingRequest(req);
     }
   }, [code, hex, currentTill.name]);
+
+  // Automatic mode: pick up a licence key copied from the HQ web portal.
+  // Nothing copied (or clipboard blocked) leaves Manual selected by default.
+  useEffect(() => {
+    if (step !== "license") return;
+    let cancelled = false;
+
+    async function readCopiedKey() {
+      if (licenseModeTouched.current) return;
+      try {
+        const key = extractLicenseKey(await navigator.clipboard.readText());
+        if (!key || cancelled || licenseModeTouched.current) return;
+        setCode(key);
+        setLicenseMode("automatic");
+        focusPin(16);
+      } catch {
+        // Clipboard unavailable — stay on Manual.
+      }
+    }
+
+    void readCopiedKey();
+    window.addEventListener("focus", readCopiedKey);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", readCopiedKey);
+    };
+  }, [step]);
 
   // Real-time synchronization: listen to HQ stream and run heartbeat
   useEffect(() => {
@@ -218,6 +252,8 @@ export function TillSetupScreen({ reason, message, till, onActivated }: Props) {
   }
 
   function handlePinChange(index: number, rawValue: string) {
+    licenseModeTouched.current = true;
+    setLicenseMode("manual");
     const cleaned = rawValue.replace(/[^0-9a-fA-F]/g, "").toUpperCase();
     const digits = licenseDigits.split("");
 
@@ -253,30 +289,12 @@ export function TillSetupScreen({ reason, message, till, onActivated }: Props) {
 
   function handlePinPaste(event: ClipboardEvent<HTMLDivElement>) {
     event.preventDefault();
-    const pasted = event.clipboardData
-      .getData("text")
-      .replace(/[^0-9a-fA-F]/g, "")
-      .toUpperCase()
-      .slice(0, 16);
+    const pasted = extractLicenseKey(event.clipboardData.getData("text"));
     if (!pasted) return;
-    setCode(normalizeTillCode(pasted));
-    focusPin(pasted.length);
-  }
-
-  async function handlePasteFromClipboard() {
-    try {
-      const text = await navigator.clipboard.readText();
-      const cleaned = text.replace(/[^0-9a-fA-F]/g, "").toUpperCase().slice(0, 16);
-      if (!cleaned) {
-        toast.error("No licence key found on the clipboard.");
-        return;
-      }
-      setCode(normalizeTillCode(cleaned));
-      focusPin(cleaned.length);
-      toast.success("Licence key filled from clipboard.");
-    } catch {
-      toast.error("Clipboard access blocked. Use Ctrl+V to paste the key.");
-    }
+    licenseModeTouched.current = true;
+    setLicenseMode("manual");
+    setCode(pasted);
+    focusPin(16);
   }
 
   // Handle License Key submission (Screenshot 2)
@@ -575,24 +593,16 @@ export function TillSetupScreen({ reason, message, till, onActivated }: Props) {
                     </div>
                   ))}
                 </div>
-                <div className="till-pin-actions">
-                  <span className="till-pin-hint">Type manually or paste the full key.</span>
-                  <button
-                    type="button"
-                    className="till-pin-paste-btn"
-                    onClick={handlePasteFromClipboard}
-                  >
-                    <Clipboard size={14} />
-                    <span>Auto-fill from clipboard</span>
-                  </button>
-                </div>
               </div>
 
               {/* Radio Group: Automatic vs. Manual (Screenshot 2) */}
               <div className="till-radio-stack">
                 <label
                   className={`till-radio-option ${licenseMode === "automatic" ? "selected" : ""}`}
-                  onClick={() => setLicenseMode("automatic")}
+                  onClick={() => {
+                    licenseModeTouched.current = true;
+                    setLicenseMode("automatic");
+                  }}
                 >
                   <div className="till-radio-circle">
                     {licenseMode === "automatic" && <div className="till-radio-dot" />}
@@ -607,7 +617,10 @@ export function TillSetupScreen({ reason, message, till, onActivated }: Props) {
 
                 <label
                   className={`till-radio-option ${licenseMode === "manual" ? "selected" : ""}`}
-                  onClick={() => setLicenseMode("manual")}
+                  onClick={() => {
+                    licenseModeTouched.current = true;
+                    setLicenseMode("manual");
+                  }}
                 >
                   <div className="till-radio-circle">
                     {licenseMode === "manual" && <div className="till-radio-dot" />}

@@ -316,11 +316,30 @@ function withRegisterDefaults(settings: StoreSettings): StoreSettings {
   };
 }
 
+export function normalizeLegacyBranding(value: string): string {
+  return value
+    .replace(/shop\s+perfect\s+limited/gi, "techbyte")
+    .replace(/shop\s+perfect/gi, "techbyte");
+}
+
+function replaceLegacyBranding<T>(value: T): T {
+  if (typeof value === "string") return normalizeLegacyBranding(value) as T;
+  if (Array.isArray(value)) return value.map(replaceLegacyBranding) as T;
+  if (value && typeof value === "object") {
+    const result: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(value)) {
+      result[key] = replaceLegacyBranding(child);
+    }
+    return result as T;
+  }
+  return value;
+}
+
 export function loadStoreSettings(): StoreSettings {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaultStoreSettings();
-    return withRegisterDefaults({ ...defaultStoreSettings(), ...JSON.parse(raw) });
+    return withRegisterDefaults(replaceLegacyBranding({ ...defaultStoreSettings(), ...JSON.parse(raw) }));
   } catch {
     return defaultStoreSettings();
   }

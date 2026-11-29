@@ -35,7 +35,7 @@ async function bootstrap() {
 
   // Bound abusive clients without introducing a new runtime dependency. The
   // map is capped and periodically pruned so arbitrary IPs cannot exhaust it.
-  const buckets = new Map<string, { count: number; resetAt: number }>();
+  const buckets = new Map<string, { count: number; resetAt: number; limit: number; windowMs: number }>();
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
@@ -45,11 +45,17 @@ async function bootstrap() {
     if (production) res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
 
     const ip = req.ip || req.socket.remoteAddress || "unknown";
-    const authRoute = /^\/api\/(auth\/login|staff\/(unlock|authorize|pin(?:\/local)?|shift\/close|day\/close)|console\/(login|auth\/google|register|register-company|forgot-password|reset-password|verify-email(?:\/resend)?|tills\/activate))/.test(req.path);
-    const limit = authRoute ? 20 : 600;
-    const windowMs = authRoute ? 15 * 60_000 : 60_000;
+    const privilegedRoute = /^\/api\/staff\/(unlock|authorize|pin(?:\/local)?|shift\/close|day\/close)/.test(req.path);
+    const accountRoute = /^\/api\/console\/(login|auth\/google|register|register-company|forgot-password|reset-password|verify-email(?:\/resend)?|tills\/activate)/.test(req.path);
+    // Till login is a normal cashier action, not a privileged account action.
+    // Keep it in the general bucket so a quick retry after a local till error
+    // cannot lock the cashier out with a 429.
+    const limit = privilegedRoute || accountRoute ? 20 : 600;
+    const windowMs = privilegedRoute || accountRoute ? 15 * 60_000 : 60_000;
+    const classKey = privilegedRoute ? "privileged" : accountRoute ? "account" : "general";
+    const bucketKey = `${ip}:${classKey}`;
     const now = Date.now();
-    let bucket = buckets.get(ip);
+    let bucket = buckets.get(bucketKey);
     if (!bucket || bucket.resetAt <= now) {
       if (buckets.size >= 10_000) {
         for (const [key, value] of buckets) if (value.resetAt <= now) buckets.delete(key);
@@ -59,11 +65,11 @@ async function bootstrap() {
         res.status(429).json({ statusCode: 429, message: "Request capacity reached" });
         return;
       }
-      bucket = { count: 0, resetAt: now + windowMs };
-      buckets.set(ip, bucket);
+      bucket = { count: 0, resetAt: now + windowMs, limit, windowMs };
+      buckets.set(bucketKey, bucket);
     }
     bucket.count += 1;
-    if (bucket.count > limit) {
+    if (bucket.count > bucket.limit) {
       res.setHeader("Retry-After", String(Math.ceil((bucket.resetAt - now) / 1000)));
       res.status(429).json({ statusCode: 429, message: "Too many requests" });
       return;

@@ -186,7 +186,11 @@ export class StaffService {
           role: mapped.role,
           roleName: group?.name?.trim() || str(row.extra?.tillRole) || mapped.role,
           source: "staff" as const,
-          posLogin: !superAdmin && base.posLogin,
+          // A saved Till PIN is an explicit till registration, just as it is for
+          // HQ account rows below. Without this, a cashier linked by email can
+          // set a PIN but still be refused as "not registered as a till user".
+          posLogin: !superAdmin && (base.posLogin || Boolean(pin)),
+          hqAccountId: linkedAccount?.id || base.hqAccountId,
           privileges: mapped.privileges,
           avatar: linkedAccount?.avatarUrl || base.avatar,
           pin,

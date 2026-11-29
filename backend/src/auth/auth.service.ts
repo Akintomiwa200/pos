@@ -19,7 +19,9 @@ export class AuthService {
     const session = await this.console.login(username, password);
     const user = await this.staff.consolePosUser(session.user);
     if (!user) {
-      throw new UnauthorizedException("This account is not registered as a till user.");
+      throw new UnauthorizedException(
+        "This HQ account is not registered on this till. Ask an administrator to set a Till PIN for it in HQ.",
+      );
     }
     return {
       token: `web-${session.token}`,

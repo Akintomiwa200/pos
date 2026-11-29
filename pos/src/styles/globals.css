@@ -2004,6 +2004,10 @@ button {
   cursor: default;
 }
 
+.set-text-btn.danger {
+  color: #dc2626;
+}
+
 .printer-actions {
   display: flex;
   align-items: center;
@@ -2481,6 +2485,408 @@ button {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: #9ca3af !important;
   word-break: break-all;
+}
+
+/* Dedicated till setup / subscription gate (separate from cashier login) */
+.till-setup-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: #111827;
+  color: #f9fafb;
+}
+
+.till-setup-glow {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(10px);
+}
+
+.till-setup-glow-a {
+  width: 520px;
+  height: 520px;
+  right: -160px;
+  top: -180px;
+  background: rgba(255, 87, 34, 0.28);
+}
+
+.till-setup-glow-b {
+  width: 420px;
+  height: 420px;
+  left: -140px;
+  bottom: -200px;
+  background: rgba(236, 72, 153, 0.18);
+}
+
+.till-setup-topbar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 26px 40px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.till-setup-topmark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: #ff5722;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.till-setup-topbar p {
+  margin: 0;
+  color: #9ca3af;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.till-setup-topbar h1 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.till-setup-topbadge {
+  margin-left: auto;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 6px 12px;
+  color: #d1d5db;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.till-setup-main {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 680px) minmax(250px, 320px);
+  gap: 24px;
+  align-items: start;
+  justify-content: center;
+  width: 100%;
+  max-width: 1060px;
+  margin: auto;
+  padding: 40px 24px;
+}
+
+.till-setup-panel,
+.till-setup-side {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 24px;
+  background: #1f2937;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+}
+
+.till-setup-panel {
+  padding: 34px 36px;
+}
+
+.till-setup-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  background: rgba(255, 87, 34, 0.16);
+  color: #ff8a50;
+}
+
+.till-setup-icon.till-setup-expired {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+.till-setup-icon.till-setup-closed,
+.till-setup-icon.till-setup-taken {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+
+.till-setup-eyebrow {
+  margin: 0 0 8px;
+  color: #ff8a50;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.till-setup-panel h2 {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.till-setup-intro {
+  margin: 12px 0 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.till-setup-banner {
+  margin: 14px 0 0;
+  border-radius: 12px;
+  padding: 11px 13px;
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.till-setup-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 22px 0 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.till-setup-meta > div {
+  padding: 13px 15px;
+  background: #111827;
+}
+
+.till-setup-meta span {
+  display: block;
+  color: #9ca3af;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.till-setup-meta strong {
+  display: block;
+  margin-top: 5px;
+  overflow: hidden;
+  color: #f9fafb;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.till-setup-steps {
+  margin: 22px 0 0;
+  padding: 16px 16px 16px 38px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #d1d5db;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.till-setup-steps li + li {
+  margin-top: 8px;
+}
+
+.till-setup-form {
+  margin-top: 22px;
+}
+
+.till-setup-form label {
+  display: block;
+  color: #e5e7eb;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.till-setup-form input {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #0b1220;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+}
+
+.till-setup-form input:focus {
+  outline: none;
+  border-color: #ff8a50;
+}
+
+.till-setup-primary,
+.till-setup-secondary,
+.till-setup-forget {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 13px;
+  padding: 13px 18px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.till-setup-primary {
+  width: 100%;
+  margin-top: 16px;
+  border: 0;
+  background: #ff5722;
+  color: #fff;
+}
+
+.till-setup-primary:hover:not(:disabled) {
+  background: #e64a19;
+}
+
+.till-setup-primary:disabled,
+.till-setup-forget:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.till-setup-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.till-setup-actions .till-setup-primary {
+  margin-top: 22px;
+}
+
+.till-setup-secondary {
+  margin-top: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: #e5e7eb;
+}
+
+.till-setup-secondary:hover {
+  border-color: #ff8a50;
+  color: #ffb28a;
+}
+
+.till-setup-device {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 20px;
+  color: #9ca3af;
+  font-size: 11px;
+}
+
+.till-setup-device p {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+}
+
+.till-setup-device svg {
+  flex: 0 0 auto;
+}
+
+.till-setup-hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all;
+}
+
+.till-setup-side {
+  padding: 26px;
+}
+
+.till-setup-side h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+
+.till-setup-side p {
+  margin: 0;
+  color: #9ca3af;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.till-setup-forget {
+  width: 100%;
+  margin-top: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e5e7eb;
+}
+
+.till-setup-forget:hover:not(:disabled) {
+  border-color: #fbbf24;
+  color: #fbbf24;
+}
+
+.till-setup-forget.confirm {
+  border-color: #f87171;
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
+.till-setup-side-note {
+  margin-top: 24px !important;
+  color: #6b7280 !important;
+  font-size: 11px !important;
+}
+
+.spin {
+  animation: till-spin 0.9s linear infinite;
+}
+
+@keyframes till-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 900px) {
+  .till-setup-main {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 24px 16px;
+  }
+
+  .till-setup-panel {
+    padding: 26px 22px;
+  }
+}
+
+@media (max-width: 560px) {
+  .till-setup-topbar {
+    padding: 20px;
+  }
+
+  .till-setup-topbadge {
+    display: none;
+  }
+
+  .till-setup-meta,
+  .till-setup-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .till-setup-device {
+    flex-direction: column;
+  }
 }
 
 .pin-dots {
@@ -4331,3 +4737,1101 @@ button {
     font-size: 15px;
   }
 }
+
+
+/* ==========================================================================
+   Till Activation Flow: Full Page Layout in White & Orange Theme
+   with Centered Popup Modal for Success (Inspired by UiPath Flow)
+   ========================================================================== */
+
+.till-page-fullscreen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100%;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow: hidden;
+}
+
+/* Subtle ambient warm glow */
+.till-ambient-glow {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(80px);
+}
+
+.till-ambient-glow-top {
+  width: 500px;
+  height: 500px;
+  top: -150px;
+  right: -100px;
+  background: radial-gradient(circle, rgba(255, 87, 34, 0.07), transparent 70%);
+}
+
+.till-ambient-glow-bottom {
+  width: 450px;
+  height: 450px;
+  bottom: -120px;
+  left: -80px;
+  background: radial-gradient(circle, rgba(255, 87, 34, 0.05), transparent 70%);
+}
+
+/* Topbar Header (Full Page Across Window) */
+.till-page-topbar {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 40px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #ffffff;
+}
+
+.till-page-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.till-page-logo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #ff5722;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  box-shadow: 0 4px 14px rgba(255, 87, 34, 0.28);
+}
+
+.till-page-brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.till-page-brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.till-page-brand-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: #ff5722;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.till-page-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.till-page-close-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-page-close-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+/* Full Page Main Area */
+.till-page-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 16px 32px;
+  position: relative;
+  z-index: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.till-screen-container {
+  width: 100%;
+  max-width: 540px;
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.till-container-wide {
+  max-width: 720px;
+}
+
+.till-container-pin {
+  max-width: 860px;
+}
+
+.till-portal-container {
+  max-width: 960px;
+  align-items: stretch;
+}
+
+.till-animate-fade {
+  animation: till-fade-in 0.25s ease-out;
+}
+
+@keyframes till-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Hero Center Headings */
+.till-screen-hero {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.till-orange-badge-xl {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: #ff5722;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  box-shadow: 0 8px 22px rgba(255, 87, 34, 0.28);
+  margin-bottom: 12px;
+}
+
+.till-screen-title {
+  font-size: 26px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 6px;
+  letter-spacing: -0.02em;
+}
+
+.till-screen-sub {
+  font-size: 14px;
+  color: #64748b;
+  margin: 0;
+  line-height: 1.45;
+}
+
+.till-intro-copy {
+  max-width: 420px;
+  margin: 0 auto 24px;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* Alert Banners */
+.till-screen-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 16px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  width: 100%;
+}
+
+.till-banner-warn {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+}
+
+.till-screen-banner strong {
+  display: block;
+  font-size: 14px;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+
+.till-screen-banner p {
+  margin: 0;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.till-banner-expired,
+.till-banner-closed,
+.till-banner-taken {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+}
+
+/* Centered Form Styles */
+.till-form-centered {
+  width: 100%;
+}
+
+.till-form-wide {
+  max-width: 720px;
+}
+
+.till-form-group {
+  margin-bottom: 20px;
+}
+
+.till-form-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 8px;
+}
+
+/* PIN-style licence key entry */
+.till-pin-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+.till-pin-label {
+  margin-bottom: 12px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.till-pin-grid {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  justify-content: safe center;
+  flex-wrap: nowrap;
+  width: 100%;
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+  scrollbar-width: thin;
+}
+
+.till-pin-segment,
+.till-pin-group {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.till-pin-segment {
+  gap: 8px;
+}
+
+.till-pin-group {
+  gap: 8px;
+}
+
+.till-pin-separator {
+  color: #94a3b8;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.till-pin-box {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 48px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.till-pin-box.filled {
+  border-color: rgba(255, 87, 34, 0.55);
+  background: rgba(255, 87, 34, 0.05);
+}
+
+.till-pin-box:focus {
+  border-color: #ff5722;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 87, 34, 0.15);
+}
+
+.till-pin-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.till-pin-hint {
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+}
+
+.till-pin-paste-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 87, 34, 0.3);
+  border-radius: 8px;
+  background: rgba(255, 87, 34, 0.06);
+  color: #ff5722;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-pin-paste-btn:hover {
+  background: rgba(255, 87, 34, 0.14);
+}
+
+/* Radio Stack (Screenshot 2) */
+.till-radio-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.till-radio-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-radio-option:hover {
+  background: rgba(255, 87, 34, 0.02);
+  border-color: rgba(255, 87, 34, 0.4);
+}
+
+.till-radio-option.selected {
+  background: rgba(255, 87, 34, 0.04);
+  border-color: #ff5722;
+  box-shadow: 0 4px 14px rgba(255, 87, 34, 0.08);
+}
+
+.till-radio-circle {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid #94a3b8;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+  transition: all 0.15s ease;
+}
+
+.till-radio-option.selected .till-radio-circle {
+  border-color: #ff5722;
+}
+
+.till-radio-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5722;
+}
+
+.till-radio-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.till-radio-headline {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+
+.till-radio-subline {
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+/* Primary Orange Buttons */
+.till-btn-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.till-link-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.till-btn-orange-lg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 130px;
+  height: 46px;
+  padding: 0 28px;
+  border-radius: 12px;
+  background: #ff5722;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-btn-orange-lg:hover:not(:disabled) {
+  background: #f4511e;
+  box-shadow: 0 4px 16px rgba(255, 87, 34, 0.35);
+}
+
+.till-btn-orange-lg:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.till-btn-full {
+  width: 100%;
+}
+
+.till-btn-outline-md {
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1.5px solid #cbd5e1;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-btn-outline-md:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.till-btn-upload-file {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-btn-upload-file:hover {
+  background: #f8fafc;
+  border-color: #ff5722;
+  color: #ff5722;
+}
+
+.till-btn-danger-wide {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 24px;
+  background: #fee2e2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-btn-danger-wide:hover {
+  background: #fecaca;
+}
+
+.till-link-btn {
+  background: transparent;
+  border: none;
+  color: #ff5722;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px;
+  transition: color 0.15s ease;
+}
+
+.till-link-btn:hover {
+  color: #e64a19;
+  text-decoration: underline;
+}
+
+/* Full Page Bottom Footer Bar (Pinned at Bottom) */
+.till-page-bottombar {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 40px;
+  border-top: 1px solid #f1f5f9;
+  background: #ffffff;
+  margin-top: auto;
+}
+
+.till-bottom-link-btn {
+  background: transparent;
+  border: none;
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px 0;
+  transition: color 0.15s ease;
+}
+
+.till-bottom-link-btn:hover {
+  color: #0f172a;
+  text-decoration: underline;
+}
+
+.till-bottom-meta {
+  font-size: 12px;
+  color: #94a3b8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.till-bottom-left-actions,
+.till-bottom-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.till-dropdown-container {
+  position: relative;
+}
+
+.till-dropdown-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  min-width: 230px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+  padding: 8px;
+  z-index: 50;
+}
+
+.till-dropdown-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-dropdown-choice:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.till-choice-danger {
+  color: #dc2626;
+}
+
+.till-choice-danger:hover {
+  background: #fee2e2;
+}
+
+/* Step 3 Textarea Styles (Screenshot 3) */
+.till-box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.till-pill-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.till-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-pill-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.till-code-textarea {
+  width: 100%;
+  padding: 16px 18px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 14px;
+  color: #0f172a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.till-code-textarea:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: #ff5722;
+  box-shadow: 0 0 0 4px rgba(255, 87, 34, 0.15);
+}
+
+.till-textarea-tall {
+  min-height: 160px;
+}
+
+/* Step 4 Portal Full Page Grid (Screenshot 4) */
+.till-portal-tab-bar {
+  display: flex;
+  border-bottom: 2px solid #f1f5f9;
+  margin-bottom: 32px;
+  gap: 16px;
+}
+
+.till-portal-tab-btn {
+  padding: 12px 20px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-portal-tab-btn.active {
+  color: #ff5722;
+  border-bottom-color: #ff5722;
+}
+
+.till-portal-grid-view {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 48px;
+  align-items: start;
+}
+
+.till-portal-col-left {
+  display: flex;
+  flex-direction: column;
+}
+
+.till-portal-main-heading {
+  font-size: 28px;
+  font-weight: 700;
+  color: #ff5722;
+  margin: 0 0 12px;
+  letter-spacing: -0.02em;
+}
+
+.till-portal-main-copy {
+  font-size: 15px;
+  color: #475569;
+  line-height: 1.6;
+  margin: 0 0 24px;
+}
+
+.till-portal-instruction-card {
+  padding: 18px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.till-portal-instruction-card p {
+  margin: 0 0 12px;
+}
+
+.till-offline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 87, 34, 0.08);
+  border: 1px solid rgba(255, 87, 34, 0.25);
+  color: #ff5722;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-offline-btn:hover {
+  background: rgba(255, 87, 34, 0.16);
+}
+
+.till-portal-col-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.till-upload-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.till-deactivate-panel {
+  max-width: 580px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+/* ============================================================== */
+/* SCREEN 5: POPUP MODAL FOR SUCCESS (Screenshot 5)               */
+/* ============================================================== */
+.till-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(15, 23, 42, 0.6);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  backdrop-filter: blur(6px);
+  animation: till-fade-in 0.2s ease-out;
+}
+
+.till-success-modal-dialog {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 24px;
+  box-shadow: 0 25px 65px -10px rgba(0, 0, 0, 0.28);
+  padding: 40px 36px 32px;
+  text-align: center;
+  animation: till-modal-zoom 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes till-modal-zoom {
+  0% { transform: scale(0.85); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.till-modal-close-icon {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 0.15s ease;
+}
+
+.till-modal-close-icon:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.till-success-icon-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.till-success-circle {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: #16a34a;
+  border: 4px solid #86efac;
+  color: #ffffff;
+  box-shadow: 0 10px 28px rgba(22, 163, 74, 0.32);
+}
+
+.till-success-title {
+  font-size: 26px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 8px;
+  letter-spacing: -0.02em;
+}
+
+.till-activation-id-row {
+  margin-bottom: 24px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.till-activation-id-lbl {
+  color: #64748b;
+  margin-right: 6px;
+}
+
+.till-activation-id-txt {
+  color: #0f172a;
+  letter-spacing: 0.05em;
+}
+
+.till-meta-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 26px;
+  text-align: left;
+}
+
+.till-meta-cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.till-meta-kicker {
+  font-size: 11px;
+  color: #64748b;
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+
+.till-meta-val {
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.till-success-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.till-btn-success-green {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 50px;
+  background: #3f6828;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.till-btn-success-green:hover {
+  background: #4a7a30;
+  box-shadow: 0 4px 14px rgba(63, 104, 40, 0.35);
+}
+
+.till-btn-orange-full-lg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 50px;
+  border-radius: 12px;
+  background: #ff5722;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 4px 16px rgba(255, 87, 34, 0.3);
+}
+
+.till-btn-orange-full-lg:hover {
+  background: #f4511e;
+}
+
+/* Dialog Box for Learn More */
+.till-dialog-box {
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+  animation: till-fade-in 0.2s ease-out;
+}
+
+.till-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 22px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.till-dialog-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.till-dialog-head button {
+  background: transparent;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.till-dialog-body {
+  padding: 22px;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.6;
+}
+
+.till-dialog-body p {
+  margin: 0 0 12px;
+}
+
+.till-dialog-body ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.till-dialog-body li strong {
+  color: #0f172a;
+}
+
+.till-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px 22px;
+  border-top: 1px solid #f1f5f9;
+}
+
+@media (max-width: 768px) {
+  .till-page-topbar {
+    padding: 16px 20px;
+  }
+  .till-page-main {
+    padding: 32px 16px;
+  }
+  .till-page-bottombar {
+    padding: 16px 20px;
+  }
+  .till-portal-grid-view {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .till-meta-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+

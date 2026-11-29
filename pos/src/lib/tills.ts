@@ -1,6 +1,13 @@
 import { SETTINGS_EVENT, loadStoreSettings, saveStoreSettings } from "./store-settings";
 import { applyHqOrg, type HqOrgSnapshot } from "./hq-org";
-import { addOneYear, isSubscriptionExpired, normalizeTillProduct, type TillProduct } from "./till-code";
+import {
+  addOneYear,
+  isCompleteTillCode,
+  isSubscriptionExpired,
+  normalizeTillCode,
+  normalizeTillProduct,
+  type TillProduct,
+} from "./till-code";
 import { apiUrl } from "./api-base";
 
 const KEY = "pos.tills.v1";
@@ -221,6 +228,18 @@ export function loadDeviceTill(): TillRecord {
   return till;
 }
 
+/** Locally forget the till code so activation can be tested again.
+ * HQ still controls the till record; unpair it there if it remains bound. */
+export function forgetDeviceTill() {
+  const current = loadDeviceTill();
+  saveDeviceTill({
+    ...defaultDeviceTill(),
+    product: current.product,
+    storeId: current.storeId,
+    branchId: current.branchId,
+  });
+}
+
 export function saveDeviceTill(till: TillRecord) {
   localStorage.setItem(KEY, JSON.stringify([till]));
   const settings = loadStoreSettings();
@@ -247,9 +266,24 @@ export function findBranch(id: string) {
 }
 
 export function tillLabel(till: TillRecord | null) {
-  if (!till?.name) return "Till not activated";
+  if (!till?.name) return "No till assigned";
   const branch = findBranch(till.branchId);
   return `${till.name}${branch ? ` · ${branch.name}` : ""}`;
+}
+
+/** Plain-language reason this device cannot sell yet. */
+export function tillBlockMessage(till: TillRecord | null | undefined) {
+  if (!till) return "No till assigned to this device. Ask HQ for a till code.";
+  if (tillNeedsActivation(till)) {
+    return till.subscriptionExpiresAt && isSubscriptionExpired(till.subscriptionExpiresAt)
+      ? "Till subscription has ended. Enter the till code from HQ to renew it."
+      : "No till assigned to this device. Enter the till code from HQ to activate.";
+  }
+  if (!till.paired || !till.sessionToken) {
+    return "No till assigned to this device. Enter the till code from HQ.";
+  }
+  if (!till.active) return "This till is closed in HQ. Ask an administrator to reopen it.";
+  return "";
 }
 
 export function tillNeedsActivation(till: TillRecord) {
@@ -339,6 +373,107 @@ export async function activateDeviceTill(code: string, hardwareHex: string) {
   return next;
 }
 
+export function createLicensingRequest(code: string, hardwareHex: string, extra?: { tillName?: string }): string {
+  const normCode = normalizeTillCode(code);
+  const hex = hardwareHex.trim().toUpperCase();
+  const payload = {
+    type: "TILL_LICENSING_REQUEST",
+    version: 1,
+    code: normCode,
+    hardwareHex: hex,
+    tillName: extra?.tillName || "",
+    issuedAt: new Date().toISOString(),
+  };
+  return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+}
+
+export function parseLicensingRequest(raw: string): {
+  code: string;
+  hardwareHex: string;
+  tillName?: string;
+  issuedAt?: string;
+} | null {
+  try {
+    const json = decodeURIComponent(escape(atob(raw.trim())));
+    const data = JSON.parse(json);
+    if (data && (data.code || data.hardwareHex)) {
+      return {
+        code: normalizeTillCode(data.code || ""),
+        hardwareHex: String(data.hardwareHex || "").trim().toUpperCase(),
+        tillName: data.tillName || "",
+        issuedAt: data.issuedAt,
+      };
+    }
+  } catch {}
+  return null;
+}
+
+export function generateLicenseResponse(
+  code: string,
+  hardwareHex: string,
+  options?: { name?: string; product?: TillProduct; expiresAt?: string }
+): string {
+  const normCode = normalizeTillCode(code);
+  const hex = hardwareHex.trim().toUpperCase();
+  const token = `LIC-${normCode.replace(/-/g, "").slice(0, 8)}-${hex.slice(0, 8)}-${Date.now().toString(36).toUpperCase()}`;
+  const payload = {
+    type: "TILL_LICENSE_RESPONSE",
+    version: 1,
+    code: normCode,
+    hardwareHex: hex,
+    sessionToken: token,
+    name: (options?.name || `TILL-${hex.slice(0, 6)}`).toUpperCase(),
+    product: normalizeTillProduct(options?.product),
+    subscriptionExpiresAt: options?.expiresAt || addOneYear().toISOString(),
+    activatedAt: new Date().toISOString(),
+  };
+  return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+}
+
+export function applyManualLicenseResponse(responsePayload: string, hardwareHex: string): TillRecord {
+  const trimmed = responsePayload.trim();
+  let parsed: any = null;
+  try {
+    const json = decodeURIComponent(escape(atob(trimmed)));
+    parsed = JSON.parse(json);
+  } catch {
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      throw new Error("Invalid license payload format. Please check the license content.");
+    }
+  }
+
+  if (!parsed || typeof parsed !== "object") {
+    throw new Error("License payload is empty or malformed.");
+  }
+
+  const currentHex = hardwareHex.trim().toUpperCase();
+  const payloadHex = String(parsed.hardwareHex || "").trim().toUpperCase();
+  if (payloadHex && currentHex && payloadHex !== currentHex) {
+    throw new Error(
+      `License was issued for hardware ${payloadHex.slice(0, 8)}…, but this terminal is ${currentHex.slice(0, 8)}…`,
+    );
+  }
+
+  const code = normalizeTillCode(parsed.code || "");
+  const current = loadDeviceTill();
+  const sessionToken = parsed.sessionToken || `LIC-${Date.now()}`;
+  const next: TillRecord = {
+    ...current,
+    name: (parsed.name || current.name || `TILL-${currentHex.slice(0, 6)}`).toUpperCase(),
+    code: code || current.code,
+    sessionToken,
+    paired: true,
+    active: true,
+    product: normalizeTillProduct(parsed.product || current.product),
+    subscriptionExpiresAt: parsed.subscriptionExpiresAt || addOneYear().toISOString(),
+  };
+
+  saveDeviceTill(next);
+  return next;
+}
+
 export async function heartbeatDeviceTill(hardwareHex: string) {
   const till = loadDeviceTill();
   if (!till.paired || !till.code || tillNeedsActivation(till)) return { taken: false as const, expired: false as const };
@@ -361,6 +496,13 @@ export async function heartbeatDeviceTill(hardwareHex: string) {
       message?: string | string[];
     };
     if (response.status === 409 || body.code === "TILL_TAKEN") {
+      const message = Array.isArray(body.message) ? body.message[0] : body.message;
+      // HQ closes a till with the same 409 status as a device takeover. Only
+      // revoke the local activation when the device was actually taken over.
+      if (/no longer licensed/i.test(message ?? "")) {
+        saveDeviceTill({ ...till, active: false });
+        return { taken: false as const, expired: false as const };
+      }
       revokeDeviceTill();
       return { taken: true as const, expired: false as const };
     }

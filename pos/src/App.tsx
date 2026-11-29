@@ -34,7 +34,7 @@ import type { TicketStatus } from "./lib/tickets";
 import { LoginScreen } from "./screens/login/LoginScreen";
 import { OpenShiftModal } from "./components/shift/OpenShiftModal";
 import { PinModal } from "./components/shift/PinModal";
-import { ActivateTillModal } from "./components/shift/ActivateTillModal";
+import { TillSetupScreen, type TillBlockReason } from "./screens/till/TillSetupScreen";
 import { createFloor, type FloorTable } from "./lib/tables";
 import { createRooms, type HotelRoom } from "./lib/rooms";
 import {
@@ -81,8 +81,8 @@ import {
 } from "./lib/loyalty";
 import { redeemLoyalty, reverseRedemption } from "./lib/redemptions";
 import { redeemGiftCard, reverseGiftCard } from "./lib/gift-cards";
-import { findTill, heartbeatDeviceTill, TILL_EXPIRED_EVENT, TILL_TAKEN_EVENT, tillLabel, tillNeedsActivation } from "./lib/tills";
-import { normalizeTillProduct } from "./lib/till-code";
+import { findTill, heartbeatDeviceTill, TILL_EXPIRED_EVENT, TILL_TAKEN_EVENT, tillBlockMessage, tillLabel, tillNeedsActivation } from "./lib/tills";
+import { isSubscriptionExpired, normalizeTillProduct } from "./lib/till-code";
 import { TablesScreen } from "./screens/tables/TablesScreen";
 import { RoomsScreen } from "./screens/rooms/RoomsScreen";
 import { KitchenHome } from "./screens/kitchen/KitchenHome";
@@ -240,6 +240,7 @@ export default function App() {
   const { tills } = useTills();
   const { hex: hardwareHex } = useHardwareHex();
   const [session, setSession] = useState<StaffUser | null>(null);
+  const [blockReason, setBlockReason] = useState<TillBlockReason | null>(null);
   const [shift, setShift] = useState<ShiftRecord | null>(null);
   const [needsShift, setNeedsShift] = useState(false);
   const [shiftBusy, setShiftBusy] = useState(false);
@@ -389,8 +390,36 @@ export default function App() {
   const product = normalizeTillProduct(activeTill.product);
   const needsActivation = tillNeedsActivation(activeTill);
   const tillClosed = needsActivation || !activeTill.paired || !activeTill.active;
+  const tillMessage = tillBlockMessage(activeTill);
+  const subscriptionExpired = Boolean(
+    activeTill.subscriptionExpiresAt && isSubscriptionExpired(activeTill.subscriptionExpiresAt),
+  );
+  const tillReason: TillBlockReason | null = blockReason === "taken"
+    ? "taken"
+    : subscriptionExpired
+      ? "expired"
+      : needsActivation || !activeTill.paired || !activeTill.sessionToken
+        ? "unconfigured"
+        : !activeTill.active
+          ? "closed"
+          : null;
   const shiftLocked = Boolean(needsShift && settings.requireOpenShift) || tillClosed;
   const empty = cart.length === 0;
+
+  useEffect(() => {
+    if (!needsActivation && !tillClosed) setBlockReason(null);
+  }, [needsActivation, tillClosed]);
+
+  // A till that is inactive/unpaired (but not in the activation flow) must not
+  // leave a cashier signed in to a till that cannot sell.
+  useEffect(() => {
+    if (!session || !tillClosed || needsActivation) return;
+    setLockoutMessage(tillMessage);
+    setSession(null);
+    setShift(null);
+    setNeedsShift(false);
+    setGate(null);
+  }, [session, tillClosed, needsActivation, tillMessage]);
 
   // The customer display sees a sanitised, live view of this transaction.
   // Every cart mutation funnels through `cart`, so this one effect keeps it in sync.
@@ -467,6 +496,7 @@ export default function App() {
           ? event.detail
           : "This till is in use on another device. You have been signed out.";
       setLockoutMessage(detail);
+      setBlockReason("taken");
       setSession(null);
       setShift(null);
       setNeedsShift(false);
@@ -483,6 +513,7 @@ export default function App() {
           ? event.detail
           : "Till subscription has ended. Enter the till code to renew for another year.";
       setLockoutMessage(detail);
+      setBlockReason("expired");
       setSession(null);
       setShift(null);
       setNeedsShift(false);
@@ -494,14 +525,12 @@ export default function App() {
 
   useEffect(() => {
     if (!session || !needsActivation) return;
-    setLockoutMessage(
-      "Till subscription has ended. Enter the till code to continue.",
-    );
+    setLockoutMessage(tillMessage);
     setSession(null);
     setShift(null);
     setNeedsShift(false);
     setGate(null);
-  }, [session, needsActivation]);
+  }, [session, needsActivation, tillMessage]);
 
   useEffect(() => {
     if (needsActivation) {
@@ -1061,9 +1090,7 @@ export default function App() {
     if (screen === "paid" || shiftLocked) {
       if (tillClosed) {
         setLookupNotice(
-          activeTill.paired
-            ? "This till is closed on this device."
-            : "This device is not licensed. Enter the till code from HQ to activate.",
+          tillMessage || "This till is closed on this device.",
         );
       }
       return;
@@ -1122,9 +1149,7 @@ export default function App() {
     if (screen === "paid" || shiftLocked) {
       if (tillClosed) {
         setLookupNotice(
-          activeTill.paired
-            ? "This till is closed on this device."
-            : "This device is not licensed. Enter the till code from HQ to activate.",
+          tillMessage || "This till is closed on this device.",
         );
       }
       return;
@@ -2179,15 +2204,25 @@ export default function App() {
           : "Continue";
 
   if (!session) {
-    if (needsActivation) {
+    if (tillReason) {
       return (
-        <ActivateTillModal
-          expired={Boolean(activeTill.subscriptionExpiresAt)}
-          message={lockoutMessage}
+        <TillSetupScreen
+          reason={tillReason}
+          message={lockoutMessage || tillMessage}
+          till={activeTill}
+          onActivated={() => {
+            setBlockReason(null);
+            setLockoutMessage("");
+          }}
         />
       );
     }
-    return <LoginScreen banner={lockoutMessage} onLogin={(user, mustOpen) => void handleLogin(user, mustOpen)} />;
+    return (
+      <LoginScreen
+        banner={lockoutMessage}
+        onLogin={(user, mustOpen) => void handleLogin(user, mustOpen)}
+      />
+    );
   }
 
   const fullscreen = screen === "settings";

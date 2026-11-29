@@ -6,6 +6,7 @@ import { isCompleteTillCode, normalizeTillCode, tillProductLabel } from "../../l
 import {
   TILLS_EVENT,
   activateDeviceTill,
+  forgetDeviceTill,
   loadBranches,
   loadDeviceTill,
   loadStores,
@@ -30,6 +31,7 @@ export function TillKeysSettings() {
   const [till, setTill] = useState<TillRecord>(loadDeviceTill);
   const [codeDraft, setCodeDraft] = useState(() => loadDeviceTill().code);
   const [busy, setBusy] = useState(false);
+  const [confirmForget, setConfirmForget] = useState(false);
 
   useEffect(() => {
     const refresh = () => {
@@ -149,6 +151,27 @@ export function TillKeysSettings() {
             disabled={busy}
           >
             {busy ? "Checking…" : till.paired ? "Activate again" : "Activate"}
+          </button>
+        </SetRow>
+        <SetRow
+          label="Forget till code"
+          hint="Removes the local code so activation can be tested. Unpair the till in HQ if it must be moved to another device."
+        >
+          <button
+            type="button"
+            className={confirmForget ? "set-text-btn danger" : "set-text-btn"}
+            onClick={() => {
+              if (!confirmForget) {
+                setConfirmForget(true);
+                return;
+              }
+              forgetDeviceTill();
+              setConfirmForget(false);
+              toast.success("Till code removed from this device.");
+            }}
+            disabled={!till.code && !till.paired}
+          >
+            {confirmForget ? "Confirm — remove code" : "Remove code"}
           </button>
         </SetRow>
       </SetCard>

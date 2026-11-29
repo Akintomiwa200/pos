@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, Wifi, WifiOff } from "lucide-react";
+import { Copy, Download, KeyRound, Plus, Sparkles, Wifi, WifiOff } from "lucide-react";
 import { toast } from "@/lib/toast";
 import {
   TILL_PRODUCTS,
@@ -69,6 +69,10 @@ export function TillManager() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
+  const [generatorOpen, setGeneratorOpen] = useState(false);
+  const [requestInput, setRequestInput] = useState("");
+  const [selectedTillId, setSelectedTillId] = useState("");
+  const [generatedResponse, setGeneratedResponse] = useState("");
 
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -205,6 +209,72 @@ export function TillManager() {
     }
   }
 
+  function onGenerateOfflineLicense() {
+    let code = "";
+    let hex = "";
+    let name = "";
+    let product = "supermarket";
+
+    if (requestInput.trim()) {
+      try {
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(requestInput.trim()))));
+        if (decoded && decoded.code && decoded.hardwareHex) {
+          code = decoded.code;
+          hex = decoded.hardwareHex;
+          name = decoded.tillName || "";
+        }
+      } catch {
+        toast.error("Could not decode licensing request. Check the pasted text.");
+        return;
+      }
+    }
+
+    if (!code && selectedTillId) {
+      const match = tills.find((t) => t.id === selectedTillId);
+      if (match) {
+        code = match.code;
+        hex = match.hardwareHex || "A1B2C3D4E5F6";
+        name = match.name;
+        product = match.product || "supermarket";
+      }
+    }
+
+    if (!code) {
+      toast.error("Paste a licensing request from the terminal or select an issued till.");
+      return;
+    }
+
+    const payload = {
+      type: "TILL_LICENSE_RESPONSE",
+      version: 1,
+      code,
+      hardwareHex: (hex || "A1B2C3D4E5F6").toUpperCase(),
+      sessionToken: `LIC-${code.replace(/-/g, "").slice(0, 8)}-${(hex || "HEX").slice(0, 8)}-${Date.now().toString(36).toUpperCase()}`,
+      name: (name || `TILL-${(hex || "COUNTER").slice(0, 6)}`).toUpperCase(),
+      product,
+      subscriptionExpiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+      activatedAt: new Date().toISOString(),
+    };
+
+    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    setGeneratedResponse(encoded);
+    toast.success("Licence generated! Copy or download and apply on the terminal.");
+  }
+
+  function downloadLicenseFile() {
+    if (!generatedResponse) return;
+    const blob = new Blob([generatedResponse], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `till-license-${Date.now()}.lic`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success("Downloaded licence file.");
+  }
+
   if (!ready) return <ManagerSkeleton variant="table" />;
 
   return (
@@ -226,6 +296,21 @@ export function TillManager() {
               {live ? <Wifi size={13} /> : <WifiOff size={13} />}
               {live ? "Live" : "Offline"}
             </span>
+            <button
+              type="button"
+              className={secondaryButtonClass}
+              onClick={() => {
+                setGeneratedResponse("");
+                setRequestInput("");
+                setGeneratorOpen(true);
+              }}
+              title="Generate offline licence file for terminals"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Sparkles size={14} className="text-pos-primary" />
+                Licence portal
+              </span>
+            </button>
             <PrimaryButton
               disabled={stores.length === 0 || branches.length === 0}
               onClick={() => {
@@ -468,6 +553,112 @@ export function TillManager() {
           checked={draft.active}
           onChange={(active) => setDraft({ ...draft, active })}
         />
+      </SlideOver>
+
+      <SlideOver
+        open={generatorOpen}
+        title="Activate / Generate Licence File"
+        subtitle="Process terminal licensing requests and generate offline activation response files (Screenshot 4 inspired)."
+        size="lg"
+        onClose={() => setGeneratorOpen(false)}
+        footer={
+          <div className="flex w-full items-center justify-between gap-3">
+            <button
+              type="button"
+              className={secondaryButtonClass}
+              onClick={() => setGeneratorOpen(false)}
+            >
+              Close
+            </button>
+            <PrimaryButton onClick={onGenerateOfflineLicense}>
+              <span className="inline-flex items-center gap-2">
+                <Sparkles size={15} />
+                Generate Licence File
+              </span>
+            </PrimaryButton>
+          </div>
+        }
+      >
+        <div className="space-y-4 text-sm">
+          <div className="rounded-xl border border-pos-primary/20 bg-pos-primary/5 p-4 text-pos-ink">
+            <h4 className="font-semibold text-pos-primary">Start easily, go fast.</h4>
+            <p className="mt-1 text-xs text-pos-ink-muted leading-relaxed">
+              When a terminal has no active internet connection, it generates a <strong>Licensing Request</strong> in
+              Manual Step 1. Paste that request below, or select an issued till to generate the activation licence file.
+            </p>
+          </div>
+
+          <Field label="Option A: Paste Licensing Request (from Terminal)">
+            <textarea
+              className={`${fieldClass} font-mono text-xs`}
+              rows={4}
+              placeholder="Paste the base64 licensing request string from Terminal Step 1..."
+              value={requestInput}
+              onChange={(e) => setRequestInput(e.target.value)}
+            />
+          </Field>
+
+          <div className="flex items-center gap-3">
+            <div className="h-px flex-1 bg-pos-border" />
+            <span className="text-xs font-semibold uppercase text-pos-ink-muted tracking-wider">or</span>
+            <div className="h-px flex-1 bg-pos-border" />
+          </div>
+
+          <Field label="Option B: Select an Issued Till">
+            <select
+              className={fieldClass}
+              value={selectedTillId}
+              onChange={(e) => setSelectedTillId(e.target.value)}
+            >
+              <option value="">Choose an issued till...</option>
+              {tills.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} · Code: {t.code} {t.hardwareHex ? `(${t.hardwareHex.slice(0, 8)}…)` : "(Not paired)"}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          {generatedResponse && (
+            <div className="mt-6 space-y-3 rounded-xl border border-pos-success/30 bg-pos-success/5 p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-pos-success">
+                  Generated Licence Response (.lic)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 rounded-lg border border-pos-border px-2.5 py-1 text-xs font-medium hover:bg-pos-surface-muted"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(generatedResponse);
+                      toast.success("Licence token copied to clipboard!");
+                    }}
+                  >
+                    <Copy size={12} />
+                    Copy
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 rounded-lg border border-pos-success bg-pos-success/10 px-2.5 py-1 text-xs font-medium text-pos-success hover:bg-pos-success/20"
+                    onClick={downloadLicenseFile}
+                  >
+                    <Download size={12} />
+                    Download .lic
+                  </button>
+                </div>
+              </div>
+              <textarea
+                className={`${fieldClass} font-mono text-xs`}
+                rows={5}
+                readOnly
+                value={generatedResponse}
+              />
+              <p className="text-xs text-pos-ink-muted">
+                Copy or download this file and paste it into the cashier&apos;s terminal on <strong>Manual - Step 2</strong> to complete activation.
+              </p>
+            </div>
+          )}
+        </div>
       </SlideOver>
     </div>
   );

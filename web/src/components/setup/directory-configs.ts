@@ -9,6 +9,7 @@ export type DirectoryField = {
   options?: string[];
   placeholder?: string;
   suffix?: string;
+  readOnly?: boolean;
 };
 
 export type DirectoryColumn = {
@@ -71,7 +72,19 @@ export function cellValue(row: DirectoryRecord, key: string): string {
     const value = (row.extra ?? {})[key.slice(6)];
     return value === null || value === undefined ? "" : String(value);
   }
-  const direct = row[key as "phone" | "email" | "address" | "note"];
+  const direct = row[
+    key as
+      | "id"
+      | "name"
+      | "firstName"
+      | "lastName"
+      | "phone"
+      | "email"
+      | "address"
+      | "note"
+      | "loyaltyCode"
+      | "loyaltyMemberId"
+  ];
   return direct ?? "";
 }
 
@@ -113,9 +126,13 @@ export const DIRECTORY_CONFIGS: Record<string, DirectoryConfig> = {
     singular: "customer",
     columns: [
       { key: "phone", label: "Phone" },
+      { key: "loyaltyCode", label: "Loyalty ID", mono: true },
       { key: "address", label: "Address" },
     ],
     fields: [
+      { key: "id", label: "Customer ID", readOnly: true },
+      { key: "firstName", label: "First name" },
+      { key: "lastName", label: "Last name" },
       { key: "phone", label: "Phone" },
       { key: "email", label: "Email" },
       { key: "address", label: "Address" },

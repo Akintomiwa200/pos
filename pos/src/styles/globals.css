@@ -267,11 +267,100 @@ button {
   letter-spacing: -0.02em;
 }
 
+.order-heading {
+  display: grid;
+}
+
+.order-customer-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.customer-name-area {
+  position: relative;
+  min-width: 0;
+}
+
+.customer-hover-card {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 30;
+  display: grid;
+  gap: 4px;
+  width: 250px;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  color: #6b7280;
+  font-size: 11px;
+  line-height: 1.35;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
+  pointer-events: none;
+}
+
+.customer-name-area:hover .customer-hover-card,
+.customer-name-area:focus-within .customer-hover-card {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.customer-hover-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.customer-hover-title strong {
+  color: #1c1c1e;
+  font-size: 12px;
+}
+
+.customer-hover-title span {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #0f766e;
+  font-weight: 800;
+}
+
 .order-table {
+  min-width: 0;
   margin: 4px 0 12px;
+  overflow: hidden;
   color: #ec4899;
   font-size: 13px;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customer-clear {
+  flex-shrink: 0;
+  margin-top: 0;
+  padding: 4px 9px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #fff;
+  color: #e11d48;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.customer-clear:hover {
+  border-color: #e11d48;
+  background: #fff1f2;
 }
 
 .staff {
@@ -497,6 +586,83 @@ button {
   outline: 2px solid #0f766e;
   outline-offset: 1px;
   border-color: #0f766e;
+}
+
+.customer-lookup {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #fafafa;
+}
+
+.customer-search {
+  position: relative;
+}
+
+.customer-results {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 20;
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+  margin-top: 4px;
+  padding: 6px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.customer-results button {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.customer-results button:hover,
+.customer-results button:focus-visible {
+  border-color: #0f766e;
+  background: #f0fdfa;
+  outline: none;
+}
+
+.customer-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.customer-results button strong {
+  color: #1c1c1e;
+  font-size: 12px;
+}
+
+.customer-results button span {
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.customer-results-empty {
+  padding: 10px;
+  color: #6b7280;
+  font-size: 12px;
+  text-align: center;
 }
 
 .summary {
@@ -895,9 +1061,7 @@ button {
 .card img {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 5;
-  min-height: 260px;
+  height: clamp(180px, 28vh, 300px);
   object-fit: cover;
   background: #ede9fe;
 }
@@ -906,24 +1070,23 @@ button {
   display: grid;
   place-items: center;
   width: 100%;
-  aspect-ratio: 4 / 5;
-  min-height: 260px;
+  height: clamp(180px, 28vh, 300px);
   background: #ede9fe;
   color: #db2777;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
 
 .card-foot {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 14px 14px 16px;
+  padding: 10px 12px;
   background: #fff;
-  flex: 1 0 auto;
-  min-height: 80px;
+  flex: 0 0 auto;
+  min-height: 96px;
 }
 
 .card-body {
@@ -934,7 +1097,9 @@ button {
 .card-body strong,
 .card-name {
   display: block;
-  font-size: 15px;
+  max-height: 2.6em;
+  overflow: hidden;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.3;
@@ -959,9 +1124,12 @@ button {
 
 .card-stock {
   margin-top: 4px;
+  overflow: hidden;
   font-size: 12px;
   font-weight: 600;
   color: #6b7280;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .card-stock.low {

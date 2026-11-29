@@ -32,6 +32,8 @@ export type LoyaltyProgram = {
 export type LoyaltyMember = {
   id: string;
   customerId?: string;
+  firstName?: string;
+  lastName?: string;
   name: string;
   phone: string;
   email?: string;

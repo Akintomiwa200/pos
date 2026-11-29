@@ -59,14 +59,23 @@ export class DirectoryService {
   async save(name: DirectoryName, input: Partial<DirectoryRecord>): Promise<DirectoryRecord> {
     const rows = await this.list(name);
     const existing = input.id ? rows.find((row) => row.id === input.id) : undefined;
-    if (!input.name?.trim()) throw new NotFoundException("Name is required");
+    const firstName = (input.firstName ?? existing?.firstName)?.trim() ?? "";
+    const lastName = (input.lastName ?? existing?.lastName)?.trim() ?? "";
+    const composedName = [firstName, lastName].filter(Boolean).join(" ");
+    const recordName = (input.name?.trim() || composedName || existing?.name || "").trim();
+    if (!recordName) throw new NotFoundException("Name is required");
     const next: DirectoryRecord = {
       id: existing?.id ?? `${name.slice(0, 3)}-${Date.now()}`,
-      name: input.name.trim(),
+      name: recordName,
+      firstName,
+      lastName,
       phone: input.phone ?? existing?.phone,
       email: input.email ?? existing?.email,
       address: input.address ?? existing?.address,
       note: input.note ?? existing?.note,
+      loyaltyActive: input.loyaltyActive ?? existing?.loyaltyActive ?? false,
+      loyaltyCode: input.loyaltyCode ?? existing?.loyaltyCode ?? "",
+      loyaltyMemberId: input.loyaltyMemberId ?? existing?.loyaltyMemberId ?? "",
       active: input.active ?? existing?.active ?? true,
       extra: input.extra ?? existing?.extra,
     };

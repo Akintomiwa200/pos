@@ -126,7 +126,7 @@ export class DataTransferService {
       },
       "loyalty-members": {
         label: "name",
-        keys: ["id", "customerId", "name", "phone", "email", "cardNumber", "points", "registeredAt", "active"],
+        keys: ["id", "customerId", "firstName", "lastName", "name", "phone", "email", "cardNumber", "points", "registeredAt", "active"],
         list: () => this.customers.listLoyaltyMembers(),
         save: (row) => this.customers.saveLoyaltyMember(row),
       },
@@ -262,7 +262,7 @@ export class DataTransferService {
       },
       "directory-customers": {
         label: "name",
-        keys: ["id", "name", "phone", "email", "address", "note", "active"],
+        keys: ["id", "firstName", "lastName", "name", "phone", "email", "address", "note", "loyaltyActive", "loyaltyCode", "loyaltyMemberId", "active"],
         list: () => this.directory.list("customers" as DirectoryName),
         save: (row) => this.directory.save("customers" as DirectoryName, row),
       },

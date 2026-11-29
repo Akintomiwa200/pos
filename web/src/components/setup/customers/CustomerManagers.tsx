@@ -520,6 +520,11 @@ export function LoyaltyRulesManager() {
   );
 }
 
+function splitMemberName(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return { firstName: parts[0] ?? "", lastName: parts.slice(1).join(" ") };
+}
+
 export function LoyaltyRegistrationManager() {
   const customers = useCustomers();
   const [rows, setRows] = useState<LoyaltyMember[]>([]);
@@ -549,14 +554,22 @@ export function LoyaltyRegistrationManager() {
         title="Loyalty Registration"
         copy="Register shoppers for your loyalty programme and track their point balances."
         action={
-          <PrimaryButton onClick={() => { setDraft({ name: "", phone: "", points: 0, active: true }); setOpen(true); }}>
+          <PrimaryButton onClick={() => { setDraft({ firstName: "", lastName: "", name: "", phone: "", points: 0, active: true }); setOpen(true); }}>
             <span className="inline-flex items-center gap-2"><Plus size={16} />Register member</span>
           </PrimaryButton>
         }
       />
       <DataTable columns={["Member", "Phone", "Card", "Points", "Status"]}>
         {rows.map((row) => (
-          <tr key={row.id} className="cursor-pointer hover:bg-pos-surface-muted" onClick={() => { setDraft(row); setOpen(true); }}>
+          <tr key={row.id} className="cursor-pointer hover:bg-pos-surface-muted" onClick={() => {
+            const parts = splitMemberName(row.name);
+            setDraft({
+              ...row,
+              firstName: row.firstName ?? parts.firstName,
+              lastName: row.lastName ?? parts.lastName,
+            });
+            setOpen(true);
+          }}>
             <td className="px-4 py-3 font-medium">{row.name}</td>
             <td className="px-4 py-3">{row.phone}</td>
             <td className="px-4 py-3 text-pos-ink-muted">{row.cardNumber || "—"}</td>
@@ -577,13 +590,20 @@ export function LoyaltyRegistrationManager() {
           toast.success("Member removed.");
         } : undefined}
         onSave={async () => {
-          if (!draft.name?.trim() || !draft.phone?.trim()) {
-            toast.error("Name and phone are required.");
+          const firstName = draft.firstName?.trim() ?? "";
+          const lastName = draft.lastName?.trim() ?? "";
+          if (!firstName || !draft.phone?.trim()) {
+            toast.error("First name and phone are required.");
             return;
           }
           setBusy(true);
           try {
-            await saveLoyaltyMember(draft);
+            await saveLoyaltyMember({
+              ...draft,
+              firstName,
+              lastName,
+              name: [firstName, lastName].filter(Boolean).join(" "),
+            });
             await load();
             setOpen(false);
             toast.success("Member saved.");
@@ -600,9 +620,12 @@ export function LoyaltyRegistrationManager() {
             value={draft.customerId ?? ""}
             onChange={(e) => {
               const customer = customers.find((c) => c.id === e.target.value);
+              const parts = customer ? splitMemberName(customer.name) : { firstName: "", lastName: "" };
               setDraft({
                 ...draft,
                 customerId: e.target.value || undefined,
+                firstName: customer ? parts.firstName : "",
+                lastName: customer ? parts.lastName : "",
                 name: customer?.name || draft.name,
                 phone: customer?.phone || draft.phone,
                 email: customer?.email || draft.email,
@@ -615,8 +638,11 @@ export function LoyaltyRegistrationManager() {
             ))}
           </select>
         </Field>
-        <Field label="Name">
-          <input className={fieldClass} value={draft.name ?? ""} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+        <Field label="First name *">
+          <input className={fieldClass} value={draft.firstName ?? ""} onChange={(e) => setDraft({ ...draft, firstName: e.target.value })} />
+        </Field>
+        <Field label="Last name (optional)">
+          <input className={fieldClass} value={draft.lastName ?? ""} onChange={(e) => setDraft({ ...draft, lastName: e.target.value })} />
         </Field>
         <Field label="Phone">
           <input className={fieldClass} value={draft.phone ?? ""} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />

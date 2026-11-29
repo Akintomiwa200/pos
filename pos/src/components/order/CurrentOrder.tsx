@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CartLine } from "../../lib/types";
 import type { AppliedPromotion } from "../../lib/promotions";
 import { computeLineTotals, formatMoney } from "../../lib/types";
@@ -6,12 +6,7 @@ import { formatPricePer } from "../../lib/units";
 import { useStoreSettings } from "../../lib/use-store-settings";
 import type { StaffUser } from "../../lib/staff";
 import type { RegisterAction } from "../../lib/register-config";
-import {
-  loadCustomers,
-  saveCustomers,
-  upsertCustomer,
-  type CustomerRecord,
-} from "../../lib/customers";
+import { listLoyaltyMembers, type LoyaltyMember } from "../../lib/loyalty";
 import { Bookmark, Minus, Percent, Plus, ShoppingBag, Trash2, Wallet } from "lucide-react";
 
 type Props = {
@@ -38,6 +33,14 @@ const ACTION_ICONS: Record<RegisterAction, typeof Percent> = {
   new: Plus,
 };
 
+function memberName(member: LoyaltyMember) {
+  return (
+    [member.firstName, member.lastName].filter(Boolean).join(" ") ||
+    member.name ||
+    "Customer"
+  );
+}
+
 export function CurrentOrder({
   staff,
   tableLabel,
@@ -47,17 +50,28 @@ export function CurrentOrder({
   onQty,
   onPrice,
   onRegisterAction,
-  saleDetails,
   onSaleDetail,
   onContinue,
   continueLabel = "Continue",
   continueDisabled = false,
 }: Props) {
   const rates = useStoreSettings();
-  const [customers, setCustomers] = useState<CustomerRecord[]>(loadCustomers);
+  const [members, setMembers] = useState<LoyaltyMember[]>([]);
   const [customerSearch, setCustomerSearch] = useState("");
-  const [selectedCustomerId, setSelectedCustomerId] = useState("");
-  const [customerNote, setCustomerNote] = useState("");
+  const [selectedCustomer, setSelectedCustomer] = useState<LoyaltyMember | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void listLoyaltyMembers()
+      .then((rows) => {
+        if (!cancelled) setMembers(rows.filter((row) => row.active));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const subtotalMinor = lines.reduce(
     (sum, line) => sum + line.unitPriceMinor * line.quantity,
     0,
@@ -73,62 +87,88 @@ export function CurrentOrder({
   const saleFields = [...rates.registerSaleFields]
     .filter((field) => field.mode !== "hidden")
     .sort((a, b) => a.order - b.order);
-  const query = customerSearch.trim().toLowerCase();
-  const filteredCustomers = customers.filter((customer) =>
-    query
-      ? `${customer.name} ${customer.phone} ${customer.email}`.toLowerCase().includes(query)
-      : true,
-  );
+  function findMembers(value: string) {
+    const query = value.trim().toLowerCase();
+    if (!query) return [];
+    return members.filter((member) =>
+      `${memberName(member)} ${member.name} ${member.phone} ${member.email ?? ""} ${member.cardNumber ?? ""}`
+        .toLowerCase()
+        .includes(query),
+    );
+  }
 
-  function applyCustomer(id: string) {
-    const customer = customers.find((row) => row.id === id);
-    if (!customer) return;
+  const matches = findMembers(customerSearch);
+  const selectedName = selectedCustomer ? memberName(selectedCustomer) : "";
+  const orderLabel =
+    selectedName && tableLabel && tableLabel !== "Walk-in"
+      ? `${tableLabel} · ${selectedName}`
+      : selectedName || tableLabel;
+
+  function applyCustomer(member: LoyaltyMember) {
+    setSelectedCustomer(member);
+    setCustomerSearch("");
     const visible = new Set<string>(saleFields.map((field) => field.key));
     const values: Record<string, string> = {
-      customer: customer.name,
-      phone: customer.phone,
-      email: customer.email,
+      customer: memberName(member),
+      phone: member.phone,
+      email: member.email ?? "",
+      loyalty: member.cardNumber || member.phone,
     };
+    onSaleDetail("customer", values.customer);
     for (const [key, value] of Object.entries(values)) {
-      if (visible.has(key)) onSaleDetail(key, value);
+      if (key !== "customer" && visible.has(key)) onSaleDetail(key, value);
     }
-    setCustomerNote(`Loaded ${customer.name}.`);
   }
 
-  function saveCurrentCustomer() {
-    const name = saleDetails.customer?.trim() ?? "";
-    const phone = saleDetails.phone?.trim() ?? "";
-    const email = saleDetails.email?.trim() ?? "";
-    if (!name && !phone) {
-      setCustomerNote("Enter a customer name or phone before saving.");
-      return;
-    }
-    const rows = upsertCustomer({ id: "", name, phone, email });
-    setCustomers(rows);
-    const match = rows.find((row) =>
-      phone
-        ? row.phone.trim() === phone
-        : email && row.email.trim().toLowerCase() === email.toLowerCase(),
-    );
-    setSelectedCustomerId(match?.id ?? "");
-    setCustomerNote("Customer saved.");
+  function onCustomerSearch(value: string) {
+    setCustomerSearch(value);
+    setSelectedCustomer(null);
   }
 
-  function deleteSelectedCustomer() {
-    if (!selectedCustomerId) return;
-    if (!window.confirm("Remove this saved customer?")) return;
-    const next = customers.filter((row) => row.id !== selectedCustomerId);
-    saveCustomers(next);
-    setCustomers(next);
-    setSelectedCustomerId("");
-    setCustomerNote("Customer removed.");
+  function clearCustomer() {
+    setSelectedCustomer(null);
+    setCustomerSearch("");
+    for (const key of ["customer", "phone", "email", "loyalty"]) {
+      onSaleDetail(key, "");
+    }
   }
 
   return (
     <aside className="order-wrap">
       <div className="order">
-        <h2>Current Order</h2>
-        {tableLabel ? <p className="order-table">{tableLabel}</p> : null}
+        <div className="order-heading">
+          <h2>Current Order</h2>
+          {orderLabel ? (
+            <div className="order-customer-line">
+              <div
+                className="customer-name-area"
+                tabIndex={selectedCustomer ? 0 : undefined}
+              >
+                <p className="order-table">{orderLabel}</p>
+                {selectedCustomer ? (
+                  <span className="customer-hover-card">
+                    <span className="customer-hover-title">
+                      <strong>{memberName(selectedCustomer)}</strong>
+                      <span>{selectedCustomer.points} pts</span>
+                    </span>
+                    <span>Email: {selectedCustomer.email || "—"}</span>
+                    <span>Phone: {selectedCustomer.phone || "—"}</span>
+                  </span>
+                ) : null}
+              </div>
+              {selectedCustomer ? (
+                <button
+                  type="button"
+                  className="customer-clear"
+                  onClick={clearCustomer}
+                  aria-label="Clear selected customer"
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
         <div className="staff">
           <img src={staff.avatar} alt="" />
           <span>{staff.name}</span>
@@ -245,98 +285,41 @@ export function CurrentOrder({
           </div>
         ) : null}
 
-        <div className="sale-fields" style={{ marginTop: 12 }}>
-          <label className="sale-field">
-            <span>Saved customer</span>
-            <input
-              value={customerSearch}
-              onChange={(event) => {
-                setCustomerSearch(event.target.value);
-                setCustomerNote("");
-              }}
-              placeholder="Search name or phone"
-              aria-label="Search saved customers"
-            />
-          </label>
-          <label className="sale-field">
-            <select
-              value={selectedCustomerId}
-              onChange={(event) => {
-                setSelectedCustomerId(event.target.value);
-                applyCustomer(event.target.value);
-              }}
-              aria-label="Choose a saved customer"
-              style={{
-                border: "1px solid #ececf0",
-                borderRadius: 10,
-                padding: "8px 10px",
-                font: "inherit",
-                background: "#fafafa",
-              }}
-            >
-              <option value="">
-                {filteredCustomers.length
-                  ? `Choose a saved customer (${filteredCustomers.length})`
-                  : "No matching saved customer"}
-              </option>
-              {filteredCustomers.map((customer) => (
-                <option key={customer.id} value={customer.id}>
-                  {customer.name || customer.phone}
-                  {customer.phone ? ` · ${customer.phone}` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <button
-              type="button"
-              className="order-action"
-              onClick={saveCurrentCustomer}
-              style={{ flex: "0 0 auto" }}
-            >
-              Save customer
-            </button>
-            {selectedCustomerId ? (
-              <button
-                type="button"
-                className="order-action"
-                onClick={deleteSelectedCustomer}
-                style={{ flex: "0 0 auto" }}
-              >
-                Delete
-              </button>
+        <div className="customer-lookup">
+          <div className="customer-search">
+            <label className="sale-field">
+              <span>Customer</span>
+              <input
+                value={customerSearch}
+                onChange={(event) => onCustomerSearch(event.target.value)}
+                placeholder="Name, phone or loyalty ID"
+                aria-label="Search customers"
+              />
+            </label>
+            {!selectedCustomer && customerSearch.trim() ? (
+              <div className="customer-results">
+                {matches.length ? (
+                  matches.slice(0, 6).map((member) => (
+                    <button
+                      key={member.id}
+                      type="button"
+                      onClick={() => applyCustomer(member)}
+                    >
+                      <span className="customer-result-row">
+                        <strong>{memberName(member)}</strong>
+                        <span>{member.phone || member.email || "No contact"}</span>
+                      </span>
+                    </button>
+                  ))
+                ) : (
+                  <span className="customer-results-empty">
+                    No matching customer
+                  </span>
+                )}
+              </div>
             ) : null}
-            {customerNote ? <span className="price">{customerNote}</span> : null}
           </div>
         </div>
-
-        {saleFields.length > 0 ? (
-          <div className="sale-fields">
-            {saleFields.map((field) => (
-              <label className="sale-field" key={field.key}>
-                <span>
-                  {field.label}
-                  {field.mode === "required" ? <em aria-hidden="true"> *</em> : null}
-                </span>
-                {field.key === "notes" ? (
-                  <textarea
-                    rows={2}
-                    value={saleDetails[field.key] ?? ""}
-                    placeholder={field.mode === "required" ? "Required" : "Optional"}
-                    onChange={(event) => onSaleDetail(field.key, event.target.value)}
-                  />
-                ) : (
-                  <input
-                    type={field.key === "email" ? "email" : "text"}
-                    value={saleDetails[field.key] ?? ""}
-                    placeholder={field.mode === "required" ? "Required" : "Optional"}
-                    onChange={(event) => onSaleDetail(field.key, event.target.value)}
-                  />
-                )}
-              </label>
-            ))}
-          </div>
-        ) : null}
 
         <div className="summary">
           <div className="row">

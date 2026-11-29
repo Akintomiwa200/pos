@@ -170,14 +170,28 @@ export class CustomersService implements OnModuleInit {
   }
 
   async saveLoyaltyMember(input: Partial<LoyaltyMember> & { id?: string }) {
-    if (!input.name?.trim() || !input.phone?.trim()) {
-      throw new BadRequestException("Name and phone are required");
-    }
     const existing = input.id ? this.loyaltyMembers.find((row) => row.id === input.id) : undefined;
+    const legacyParts = input.name?.trim().split(/\s+/).filter(Boolean) ?? [];
+    const firstName = (
+      input.firstName !== undefined
+        ? input.firstName
+        : existing?.firstName ?? legacyParts[0] ?? ""
+    ).trim();
+    const lastName = (
+      input.lastName !== undefined
+        ? input.lastName
+        : existing?.lastName ?? legacyParts.slice(1).join(" ")
+    ).trim();
+    if (!firstName || !input.phone?.trim()) {
+      throw new BadRequestException("First name and phone are required");
+    }
+    const name = `${firstName}${lastName ? ` ${lastName}` : ""}`;
     const next: LoyaltyMember = {
       id: existing?.id ?? `lm-${Date.now()}`,
       customerId: input.customerId?.trim() || existing?.customerId,
-      name: input.name.trim(),
+      firstName,
+      lastName,
+      name,
       phone: input.phone.trim(),
       email: input.email?.trim() || existing?.email,
       cardNumber: input.cardNumber?.trim() || existing?.cardNumber,

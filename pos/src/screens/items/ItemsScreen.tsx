@@ -5,7 +5,6 @@ import { formatMoney, sellPrice } from "../../lib/types";
 import { formatPricePer, formatStock } from "../../lib/units";
 import { findCatalogByCode } from "../../lib/catalog";
 import type { ComboView } from "../../lib/combos";
-import { memberLabel } from "../../lib/variants";
 import { groupIntoFamilies } from "../../lib/variants";
 import { normalizeBarcode } from "../../lib/store-settings";
 import { useStoreSettings } from "../../lib/use-store-settings";
@@ -95,7 +94,6 @@ export function ItemsScreen({
   const [stock, setStock] = useState<StockFilter>("all");
   const [price, setPrice] = useState<PriceFilter>("all");
   const [sort, setSort] = useState<SortFilter>("default");
-  const [picks, setPicks] = useState<Record<string, string>>({});
 
   const chips = useMemo(() => {
     const names = Array.from(
@@ -192,10 +190,6 @@ export function ItemsScreen({
       );
       if (combo) onAddCombo(combo);
     }
-  }
-
-  function chooseVariant(familyKey: string, memberId: string) {
-    setPicks((current) => ({ ...current, [familyKey]: memberId }));
   }
 
   const matchingCombos = useMemo(() => {
@@ -627,6 +621,7 @@ export function ItemsScreen({
                   <strong className="card-name">{combo.name}</strong>
                   <div className="price">
                     {formatMoney(combo.priceMinor)}
+                    <span className="price-unit"> per set</span>
                   </div>
                   <div
                     className={`card-stock${
@@ -656,12 +651,7 @@ export function ItemsScreen({
             </article>
           ))}
           {families.map((family) => {
-            const members = family.members;
-            const multi = members.length > 1;
-            const item = multi
-              ? members.find((row) => row.id === picks[family.key]) ??
-                family.base
-              : members[0]!;
+            const item = family.base;
             return (
               <article className="card" key={family.key}>
                 <button
@@ -685,20 +675,6 @@ export function ItemsScreen({
                     </div>
                   )}
                 </button>
-                {multi ? (
-                  <div className="variant-chips">
-                    {members.map((member) => (
-                      <button
-                        type="button"
-                        key={member.id}
-                        className={`chip ${member.id === item.id ? "active" : ""}`}
-                        onClick={() => chooseVariant(family.key, member.id)}
-                      >
-                        {memberLabel(member)}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
                 <div className="card-foot">
                   <div className="card-body">
                     <strong className="card-name">{item.name}</strong>
@@ -709,16 +685,27 @@ export function ItemsScreen({
                         {formatPricePer(item.unit ?? "each", item.unitLabel)}
                       </span>
                     </div>
-                    {item.onHand <= settings.lowStockQty && item.onHand > 0 ? (
-                      <div className="card-stock low">
-                        {formatStock(
-                          item.onHand,
-                          item.unit ?? "each",
-                          item.packSize ?? 1,
-                          item.unitLabel,
-                        )}
-                      </div>
-                    ) : null}
+                    <div
+                      className={`card-stock${
+                        item.onHand <= 0
+                          ? " out"
+                          : item.onHand <= settings.lowStockQty
+                            ? " low"
+                            : ""
+                      }`}
+                    >
+                      {formatStock(
+                        item.onHand,
+                        item.unit ?? "each",
+                        item.packSize ?? 1,
+                        item.unitLabel,
+                      )}
+                      {item.onHand <= 0
+                        ? " · Out of stock"
+                        : item.onHand <= settings.lowStockQty
+                          ? " · Low stock"
+                          : " · In stock"}
+                    </div>
                   </div>
                   <button
                     className="add"

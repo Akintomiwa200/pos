@@ -12,6 +12,7 @@ import {
   type DirectoryRecord,
 } from "@/lib/hq-directory";
 import { useLiveDirectoryRows } from "@/lib/live-directory-rows";
+import { listLoyaltyMembers, saveLoyaltyMember } from "@/lib/hq-customers";
 import { ManagerSkeleton } from "../Skeleton";
 import { SlideOver } from "../SlideOver";
 import {
@@ -89,6 +90,33 @@ const STATUS_CLASSES: Record<string, string> = {
   amber: "bg-amber-50 text-amber-700",
 };
 
+function makeCustomerId() {
+  return `cus-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function makeLoyaltyCode() {
+  return `LOY-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+}
+
+function splitName(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return { firstName: parts[0] ?? "", lastName: parts.slice(1).join(" ") };
+}
+
+function newDraft(config: DirectoryConfig): Partial<DirectoryRecord> {
+  if (config.directory !== "customers") return { name: "", active: true };
+  return {
+    id: makeCustomerId(),
+    name: "",
+    firstName: "",
+    lastName: "",
+    loyaltyActive: false,
+    loyaltyCode: "",
+    loyaltyMemberId: "",
+    active: true,
+  };
+}
+
 function defaultInsight(
   rows: DirectoryRecord[],
 ): { label: string; value: string; hint?: string } {
@@ -112,10 +140,7 @@ export function DirectoryManager({
   const router = useRouter();
   const config = configProp ?? DIRECTORY_CONFIGS[configKey ?? ""];
   const { rows, live, ready, setRows } = useLiveDirectoryRows(config.directory);
-  const [draft, setDraft] = useState<Partial<DirectoryRecord>>({
-    name: "",
-    active: true,
-  });
+  const [draft, setDraft] = useState<Partial<DirectoryRecord>>(() => newDraft(config));
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -139,7 +164,7 @@ export function DirectoryManager({
         action={
           <PrimaryButton
             onClick={() => {
-              setDraft({ name: "", active: true });
+              setDraft(newDraft(config));
               setOpen(true);
             }}
           >
@@ -208,7 +233,15 @@ export function DirectoryManager({
                   if (href) {
                     router.push(href);
                   } else {
-                    setDraft({ ...row });
+                    const parts = splitName(row.name);
+                    setDraft({
+                      ...row,
+                      firstName: row.firstName ?? parts.firstName,
+                      lastName: row.lastName ?? parts.lastName,
+                      loyaltyActive: row.loyaltyActive ?? false,
+                      loyaltyCode: row.loyaltyCode ?? "",
+                      loyaltyMemberId: row.loyaltyMemberId ?? "",
+                    });
                     setOpen(true);
                   }
                 }}
@@ -309,7 +342,57 @@ export function DirectoryManager({
               onClick={async () => {
                 setBusy(true);
                 try {
-                  const saved = await saveDirectory(config.directory, draft);
+                  let payload = draft;
+                  if (config.directory === "customers") {
+                    const firstName = (draft.firstName ?? "").trim();
+                    const lastName = (draft.lastName ?? "").trim();
+                    if (!firstName) {
+                      toast.error("First name is required.");
+                      return;
+                    }
+                    if (!draft.id) {
+                      toast.error("Customer ID is missing.");
+                      return;
+                    }
+                    if (draft.loyaltyActive && !(draft.phone ?? "").trim()) {
+                      toast.error("Phone is required for loyalty.");
+                      return;
+                    }
+                    const name = [firstName, lastName].filter(Boolean).join(" ");
+                    const loyaltyCode = (draft.loyaltyCode ?? "").trim();
+                    payload = { ...draft, firstName, lastName, name, loyaltyCode };
+
+                    const members = await listLoyaltyMembers();
+                    const linked = members.find(
+                      (member) =>
+                        member.id === draft.loyaltyMemberId ||
+                        member.customerId === draft.id,
+                    );
+                    if (draft.loyaltyActive) {
+                      const code = loyaltyCode || makeLoyaltyCode();
+                      const member = await saveLoyaltyMember({
+                        ...(linked ?? {}),
+                        id: linked?.id,
+                        customerId: draft.id,
+                        firstName,
+                        lastName,
+                        name,
+                        phone: (draft.phone ?? "").trim(),
+                        email: (draft.email ?? "").trim() || linked?.email || undefined,
+                        cardNumber: code,
+                        active: draft.active ?? true,
+                      });
+                      payload = {
+                        ...payload,
+                        loyaltyActive: true,
+                        loyaltyCode: code,
+                        loyaltyMemberId: member.id,
+                      };
+                    } else if (linked) {
+                      await saveLoyaltyMember({ ...linked, active: false });
+                    }
+                  }
+                  const saved = await saveDirectory(config.directory, payload);
                   if (draft.id) {
                     setRows(rows.map((row) => (row.id === saved.id ? saved : row)));
                   } else {
@@ -400,6 +483,7 @@ export function DirectoryManager({
                   inputMode={field.kind === "number" ? "decimal" : "text"}
                   placeholder={field.placeholder}
                   value={value}
+                  readOnly={field.readOnly}
                   onChange={(event) => setDraft(setField(draft, field.key, event.target.value))}
                 />
                 {suffix}
@@ -407,6 +491,45 @@ export function DirectoryManager({
             </Field>
           );
         })}
+        {config.directory === "customers" ? (
+          <>
+            <ToggleField
+              label="Loyalty activated"
+              checked={draft.loyaltyActive ?? false}
+              onChange={(loyaltyActive) =>
+                setDraft((current) => ({
+                  ...current,
+                  loyaltyActive,
+                  loyaltyCode:
+                    loyaltyActive && !current.loyaltyCode
+                      ? makeLoyaltyCode()
+                      : current.loyaltyCode,
+                }))
+              }
+            />
+            {draft.loyaltyActive ? (
+              <Field label="Loyalty code / ID">
+                <div className="flex items-center gap-2">
+                  <input
+                    className={fieldClass}
+                    value={draft.loyaltyCode ?? ""}
+                    onChange={(event) =>
+                      setDraft({ ...draft, loyaltyCode: event.target.value })
+                    }
+                    placeholder="Manual code or generated"
+                  />
+                  <button
+                    type="button"
+                    className="shrink-0 rounded-xl border border-pos-border px-3 py-2.5 text-sm text-pos-ink hover:bg-pos-surface-muted"
+                    onClick={() => setDraft({ ...draft, loyaltyCode: makeLoyaltyCode() })}
+                  >
+                    Generate
+                  </button>
+                </div>
+              </Field>
+            ) : null}
+          </>
+        ) : null}
         <ToggleField
           label={config.directory === "staff" ? "On roster" : "Active"}
           checked={draft.active ?? true}

@@ -8,7 +8,12 @@ import {
   type RegisterSaleField,
   type RegisterTender,
 } from "./register-config";
-import { saveStoreSettings, loadStoreSettings, type StoreSettings } from "./store-settings";
+import {
+  saveStoreSettings,
+  loadStoreSettings,
+  normalizeDisplayMode,
+  type StoreSettings,
+} from "./store-settings";
 
 export type HqOrgSnapshot = {
   company: {
@@ -76,6 +81,8 @@ export type HqOrgSnapshot = {
     blockNegativeStock: boolean;
     allowPriceOverride?: boolean;
     allowDiscounts?: boolean;
+    allowHolds?: boolean;
+    displayMode?: "split" | "full-cart" | "full-items" | "compact";
     maxDiscountPercent?: number;
     requireManagerPin?: boolean;
     allowPartialRefunds?: boolean;
@@ -346,6 +353,8 @@ export function applyHqOrg(org: HqOrgSnapshot, till?: TillLocation | null) {
     blockNegativeStock: s.blockNegativeStock,
     allowPriceOverride: s.allowPriceOverride ?? current.allowPriceOverride,
     allowDiscounts: s.allowDiscounts ?? current.allowDiscounts,
+    allowHolds: s.allowHolds ?? current.allowHolds,
+    displayMode: normalizeDisplayMode(s.displayMode ?? current.displayMode),
     maxDiscountPercent: s.maxDiscountPercent ?? current.maxDiscountPercent,
     requireManagerPin: s.requireManagerPin ?? current.requireManagerPin,
     allowPartialRefunds: s.allowPartialRefunds ?? current.allowPartialRefunds,

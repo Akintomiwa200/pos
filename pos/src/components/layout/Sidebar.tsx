@@ -3,14 +3,16 @@ import {
   Bookmark,
   ChefHat,
   CookingPot,
+  Factory,
   Home,
   LayoutGrid,
+  Pill,
   Power,
   Settings,
   ShoppingCart,
   UtensilsCrossed,
 } from "lucide-react";
-import type { TillProduct } from "../../lib/till-code";
+import { supportsKitchenDisplay, type TillProduct } from "../../lib/till-code";
 
 export type NavId =
   | "home"
@@ -25,6 +27,7 @@ export type NavId =
 type Props = {
   active: NavId;
   product: TillProduct;
+  parkCount?: number;
   onSelect: (id: NavId) => void;
   onSettings: () => void;
   onLogout: () => void;
@@ -66,6 +69,18 @@ const PRODUCT_NAV: Record<TillProduct, { id: NavId; icon: typeof Home }[]> = {
     { id: "saved", icon: Bookmark },
     { id: "orders", icon: ShoppingCart },
   ],
+  pharmacy: [
+    { id: "home", icon: Pill },
+    { id: "items", icon: LayoutGrid },
+    { id: "saved", icon: Bookmark },
+    { id: "orders", icon: ShoppingCart },
+  ],
+  industry: [
+    { id: "home", icon: Factory },
+    { id: "items", icon: LayoutGrid },
+    { id: "saved", icon: Bookmark },
+    { id: "orders", icon: ShoppingCart },
+  ],
   restaurant: [
     { id: "tables", icon: UtensilsCrossed },
     { id: "items", icon: LayoutGrid },
@@ -89,11 +104,15 @@ const PRODUCT_NAV: Record<TillProduct, { id: NavId; icon: typeof Home }[]> = {
 export function Sidebar({
   active,
   product,
+  parkCount = 0,
   onSelect,
   onSettings,
   onLogout,
 }: Props) {
-  const items = [...PRODUCT_NAV[product], { id: "kds" as NavId, icon: ChefHat }];
+  const items: { id: NavId; icon: typeof Home }[] = [...PRODUCT_NAV[product]];
+  if (supportsKitchenDisplay(product)) {
+    items.push({ id: "kds", icon: ChefHat });
+  }
 
   return (
     <aside className="nav-wrap">
@@ -107,7 +126,11 @@ export function Sidebar({
                 key={id}
                 className={`nav-btn ${isActive ? "active" : ""}`}
                 onClick={() => onSelect(id)}
-                aria-label={NAV_LABEL[id]}
+                aria-label={
+                  id === "saved" && parkCount > 0
+                    ? `saved, ${parkCount} parked`
+                    : NAV_LABEL[id]
+                }
                 aria-current={isActive ? "page" : undefined}
               >
                 <Icon
@@ -115,6 +138,9 @@ export function Sidebar({
                   strokeWidth={isActive ? 0 : 1.75}
                   fill={isActive ? "currentColor" : "none"}
                 />
+                {id === "saved" && parkCount > 0 ? (
+                  <span className="nav-badge">{parkCount}</span>
+                ) : null}
               </button>
             );
           })}

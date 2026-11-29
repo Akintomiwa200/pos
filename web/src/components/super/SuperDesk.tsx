@@ -37,7 +37,7 @@ const DESKS: Record<
   product: {
     title: "Product",
     kicker: "Product",
-    copy: "Catalogue of POS products — supermarket, hotel, restaurant, dark kitchen.",
+    copy: "Catalogue of POS products — supermarket, pharmacy, industry, hotel, restaurant, dark kitchen.",
     groupIds: ["g-product"],
   },
   sales: {

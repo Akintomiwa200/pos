@@ -43,8 +43,8 @@ export function BarcodeSettings() {
   return (
     <>
       <p className="set-lede">
-        These rules apply the moment a cashier scans or types a barcode on Items.
-        Change a control and the next scan on this till uses it.
+        Scans work from anywhere on the till, even when another field has focus.
+        Typing still filters the item grid; change a control and the next scan uses it.
       </p>
       <LiveNote>
         Scans shorter than {settings.barcodeMinLength} characters are rejected as
@@ -52,7 +52,7 @@ export function BarcodeSettings() {
         {settings.barcodeBeep ? "A beep plays on a match." : "No beep."}{" "}
         {settings.barcodeAllowManual
           ? "Typing in search can add the item."
-          : "Only the scan bar can add by code."}
+          : "Only a scanner can add by code."}
       </LiveNote>
       <SetCard title="Scanner">
         <SetRow label="Beep when a barcode is found?" hint="Plays a short tone after a match on this till">
@@ -1039,6 +1039,25 @@ export function SalesSettings() {
           />
         </SetRow>
       </SetCard>
+      <SetCard title="Register layout">
+        <SetRow
+          label="Display mode"
+          hint="Choose how products and the current order share the till screen"
+        >
+          <SelectField
+            value={settings.displayMode}
+            onChange={(displayMode) =>
+              patch({ displayMode: displayMode as StoreSettings["displayMode"] })
+            }
+            options={[
+              { value: "split", label: "Split — products + cart" },
+              { value: "full-cart", label: "Full cart" },
+              { value: "full-items", label: "Full items — cart drawer" },
+              { value: "compact", label: "Compact cart" },
+            ]}
+          />
+        </SetRow>
+      </SetCard>
       <SetCard title="Tips">
         <SetRow
           label="Prompt for a tip at checkout?"
@@ -1075,6 +1094,9 @@ export function HoldsSettings() {
         any cashier can recall them.
       </p>
       <LiveNote>
+        {settings.allowHolds
+          ? "Holds are available on the register."
+          : "The Hold button is hidden from the register."}{" "}
         {settings.autoCancelExpiredHolds
           ? `Held orders expire after ${settings.holdExpiryMinutes || 0} minutes and are removed automatically.`
           : "Held orders stay in Saved until someone recalls or deletes them."}{" "}
@@ -1083,6 +1105,15 @@ export function HoldsSettings() {
           : "Cashiers only see holds parked on this till."}
       </LiveNote>
       <SetCard title="Held orders">
+        <SetRow
+          label="Allow holds?"
+          hint="Shows the Hold button on the current order"
+        >
+          <Toggle
+            on={settings.allowHolds}
+            onChange={(allowHolds) => patch({ allowHolds })}
+          />
+        </SetRow>
         <SetRow
           label="Expire holds after this many minutes"
           hint="Set 0 to keep holds until they are recalled"

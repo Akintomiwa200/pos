@@ -6,7 +6,7 @@ type Props = {
   itemCount: number;
   totalMinor: number;
   currency: string;
-  requireName: boolean;
+  parkName: string;
   expiryMinutes: number;
   onHold: (name: string, note: string) => void;
   onCancel: () => void;
@@ -16,14 +16,12 @@ export function HoldModal({
   itemCount,
   totalMinor,
   currency,
-  requireName,
+  parkName,
   expiryMinutes,
   onHold,
   onCancel,
 }: Props) {
-  const [name, setName] = useState("");
   const [note, setNote] = useState("");
-  const missingName = requireName && !name.trim();
 
   return (
     <div className="dialog-scrim" onClick={onCancel}>
@@ -45,19 +43,14 @@ export function HoldModal({
         </p>
 
         <label className="pos-field">
-          <span>Customer or ticket name</span>
-          <input
-            type="text"
-            value={name}
-            autoFocus
-            placeholder={requireName ? "Required" : "Walk-in"}
-            onChange={(event) => setName(event.target.value)}
-          />
+          <span>Park number</span>
+          <input type="text" value={parkName} readOnly />
         </label>
         <label className="pos-field">
           <span>Note for the cashier (optional)</span>
           <textarea
             rows={2}
+            autoFocus
             value={note}
             placeholder="e.g. Customer stepped out to get cash"
             onChange={(event) => setNote(event.target.value)}
@@ -67,8 +60,7 @@ export function HoldModal({
         <div className="pos-modal-actions">
           <button
             className="continue"
-            disabled={missingName}
-            onClick={() => onHold(name, note)}
+            onClick={() => onHold(parkName, note)}
           >
             Park order
           </button>

@@ -33,6 +33,7 @@ const UI_FONTS = new Set([
 ]);
 const UI_ACCENTS = new Set(["macaron", "teal", "blue", "amber", "rose", "violet"]);
 const UI_DENSITIES = new Set(["comfortable", "compact"]);
+const DISPLAY_MODES = new Set(["split", "full-cart", "full-items", "compact"]);
 
 const HEX_COLOR = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
 const CURRENCY = /^[A-Z]{3}$/;
@@ -526,6 +527,12 @@ export function validateOrgSettingsInput(
     } else data.uiDensity = input.uiDensity as HqOrgSettings["uiDensity"];
   }
 
+  if (input.displayMode !== undefined) {
+    if (!DISPLAY_MODES.has(String(input.displayMode))) {
+      errors.push({ field: "displayMode", message: "Choose a supported display mode" });
+    } else data.displayMode = input.displayMode as HqOrgSettings["displayMode"];
+  }
+
   const boolFields: (keyof HqOrgSettings)[] = [
     "receiptShowLogo",
     "receiptShowTax",
@@ -562,6 +569,7 @@ export function validateOrgSettingsInput(
     "allowPriceOverride",
     "requireManagerPin",
     "allowDiscounts",
+    "allowHolds",
     "allowPartialRefunds",
     "restockOnRefund",
     "refundWithoutTicket",

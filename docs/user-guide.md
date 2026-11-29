@@ -47,8 +47,9 @@ POS is a point-of-sale platform built for retail and hospitality. You can:
 - Use **Support** (contacts, deals, tickets, issues) and **Chat** for customer
   communication
 
-The system supports vertical workflows for **supermarkets, hotels, restaurants,
-and dark kitchens** (tables, rooms, kitchen display, and more on the till).
+The system supports vertical workflows for **supermarkets, pharmacies, industry,
+hotels, restaurants, and dark kitchens** (tables, rooms, kitchen display, and
+more on the till).
 
 ---
 

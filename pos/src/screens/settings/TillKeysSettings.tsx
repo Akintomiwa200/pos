@@ -128,7 +128,7 @@ export function TillKeysSettings() {
         </SetRow>
         <SetRow
           label="Software product"
-          hint="Set when this till is issued in HQ. It chooses supermarket, hotel, restaurant, or dark kitchen UI."
+          hint="Set when this till is issued in HQ. It chooses supermarket, pharmacy, industry, hotel, restaurant, or dark kitchen UI."
         >
           <span className="set-muted">{tillProductLabel(till.product)}</span>
         </SetRow>

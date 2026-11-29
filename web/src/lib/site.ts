@@ -1,6 +1,6 @@
 export const SITE = {
   name: "POS",
-  tagline: "Till, HQ, and price check for supermarket, hotel, and restaurant.",
+  tagline: "Till, HQ, and price check for retail, pharmacy, industry, hospitality, and food service.",
 };
 
 export type SiteLink = {
@@ -30,6 +30,8 @@ export const FOOTER_COLUMNS: { heading: string; links: SiteLink[] }[] = [
     links: [
       { href: "/solutions", label: "All verticals" },
       { href: "/solutions/supermarket", label: "Supermarket" },
+      { href: "/solutions/pharmacy", label: "Pharmacy" },
+      { href: "/solutions/industry", label: "Industry" },
       { href: "/solutions/hotel", label: "Hotel" },
       { href: "/solutions/restaurant", label: "Restaurant" },
       { href: "/solutions/dark-kitchen", label: "Dark kitchen" },

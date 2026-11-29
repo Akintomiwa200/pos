@@ -1,7 +1,7 @@
 # POS Documentation
 
 Welcome to the POS documentation hub. This project is a full point-of-sale
-platform for **supermarkets, hotels, restaurants, and dark kitchens**. It
+platform for **supermarkets, pharmacies, industry, hotels, restaurants, and dark kitchens**. It
 includes a till terminal, an HQ web console, a shared API, a price-check
 handheld app, and a label printing studio.
 

@@ -62,6 +62,13 @@ function move<T>(rows: T[], index: number, delta: number): T[] {
   return next;
 }
 
+function actionBlockedByPolicy(button: RegisterQuickButton, draft: HqOrgSettings) {
+  if (button.kind !== "action") return false;
+  if (button.value === "discount") return !draft.allowDiscounts;
+  if (button.value === "hold") return !draft.allowHolds;
+  return false;
+}
+
 function RowTools({
   onUp,
   onDown,
@@ -415,6 +422,7 @@ export function RegisterStudio({
               <div className="mt-2 flex items-center gap-2 pl-8">
                 <Switch
                   checked={button.active}
+                  disabled={busy || actionBlockedByPolicy(button, draft)}
                   onChange={(active) =>
                     setButtons(
                       buttons.map((row) =>
@@ -423,7 +431,17 @@ export function RegisterStudio({
                     )
                   }
                 />
-                <span className="text-[11px] text-pos-ink-muted">Visible on the till</span>
+                <span
+                  className={
+                    actionBlockedByPolicy(button, draft)
+                      ? "text-[11px] text-pos-danger"
+                      : "text-[11px] text-pos-ink-muted"
+                  }
+                >
+                  {actionBlockedByPolicy(button, draft)
+                    ? "Hidden — disabled in Sales settings"
+                    : "Visible on the till"}
+                </span>
               </div>
             </div>
           ))}

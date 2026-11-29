@@ -68,6 +68,15 @@ export function createHeldTicket(input: {
   };
 }
 
+export function nextParkName(rows: HeldTicket[]) {
+  let highest = 0;
+  for (const row of rows) {
+    const match = /^park\s+(\d+)$/i.exec(row.name.trim());
+    if (match) highest = Math.max(highest, Number(match[1]));
+  }
+  return `Park ${highest + 1}`;
+}
+
 export function holdIsExpired(hold: HeldTicket, now = Date.now()) {
   return Boolean(hold.expiresAt && new Date(hold.expiresAt).getTime() <= now);
 }

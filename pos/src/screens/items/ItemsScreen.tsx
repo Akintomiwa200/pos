@@ -351,6 +351,7 @@ export function ItemsScreen({
           <input
             ref={searchRef}
             value={query}
+            data-barcode-search
             autoComplete="off"
             onChange={(event) => {
               const value = event.target.value;

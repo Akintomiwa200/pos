@@ -7,6 +7,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import type { HeldTicket } from "../../lib/holds";
 import { holdMinutesLeft } from "../../lib/holds";
 import { formatMoney } from "../../lib/types";
@@ -44,6 +45,7 @@ export function SavedScreen({
   onBlindRefund,
 }: Props) {
   const [tab, setTab] = useState<"holds" | "sales">("holds");
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const currency = settings.currency || "NGN";
   const sales = loadLocalSales().filter(
     (sale) => sale.kind !== "refund" && sale.totalMinor > 0,
@@ -55,9 +57,11 @@ export function SavedScreen({
     )
     .slice()
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const pendingDelete = visibleHolds.find((hold) => hold.id === deleteId);
 
   return (
-    <section className="saved-screen">
+    <>
+      <section className="saved-screen">
       <header className="saved-head">
         <div>
           <h1>Saved</h1>
@@ -81,7 +85,7 @@ export function SavedScreen({
               onClick={() => setTab("holds")}
             >
               <Bookmark size={16} /> Held orders
-              <span>{visibleHolds.length}</span>
+              {visibleHolds.length > 0 ? <span>{visibleHolds.length}</span> : null}
             </button>
             <button
               role="tab"
@@ -150,11 +154,7 @@ export function SavedScreen({
                   <div className="saved-card-actions">
                     <button
                       className="saved-delete"
-                      onClick={() => {
-                        if (window.confirm(`Delete the held order for ${hold.name}?`)) {
-                          onDelete(hold.id);
-                        }
-                      }}
+                      onClick={() => setDeleteId(hold.id)}
                     >
                       <Trash2 size={16} /> Delete
                     </button>
@@ -220,7 +220,19 @@ export function SavedScreen({
             );
           })}
         </div>
-      )}
-    </section>
+        )}
+      </section>
+      {pendingDelete ? (
+        <ConfirmDialog
+          title="Delete parked order?"
+          message={`${pendingDelete.name} and its items will be removed from Saved. This cannot be undone.`}
+          onConfirm={() => {
+            onDelete(pendingDelete.id);
+            setDeleteId(null);
+          }}
+          onCancel={() => setDeleteId(null)}
+        />
+      ) : null}
+    </>
   );
 }

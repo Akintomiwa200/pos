@@ -8,6 +8,16 @@ const VERTICALS = [
     copy: "Barcode-first selling, heavy procurement and shrink control.",
   },
   {
+    href: "/verticals/pharmacy",
+    title: "Pharmacy",
+    copy: "Dispensary counter, batch and expiry control, and repeat-customer records.",
+  },
+  {
+    href: "/verticals/industry",
+    title: "Industry",
+    copy: "Factory outlet sales, production batches and trade credit.",
+  },
+  {
     href: "/verticals/hotel",
     title: "Hotel",
     copy: "Outlet reporting, folio posting and night-audit reconciliation.",
@@ -30,7 +40,7 @@ export default function VerticalsIndexPage() {
       <PageHeader
         kicker="Verticals"
         title="Industry Playbooks"
-        copy="One codebase, four industries — see which workflows light up for each."
+        copy="One codebase, six industries — see which workflows light up for each."
       />
       <div className="grid gap-3 sm:grid-cols-2">
         {VERTICALS.map((vertical) => (

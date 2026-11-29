@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import type { CartLine, CatalogItem, TenderType } from "./lib/types";
 import type { RegisterAction } from "./lib/register-config";
@@ -62,9 +63,10 @@ import {
   loadStoreSettings,
   loyaltyPointsEarned,
   normalizeBarcode,
+  normalizeDisplayMode,
   takeNextTicketId,
 } from "./lib/store-settings";
-import { createHeldTicket, loadLocalHolds, pruneExpiredHolds, saveLocalHolds, type HeldTicket } from "./lib/holds";
+import { createHeldTicket, loadLocalHolds, nextParkName, pruneExpiredHolds, saveLocalHolds, type HeldTicket } from "./lib/holds";
 import { buildRefundSale } from "./lib/refunds";
 import { pendingSaleCount as countPendingSales } from "./lib/sales";
 import {
@@ -82,7 +84,12 @@ import {
 import { redeemLoyalty, reverseRedemption } from "./lib/redemptions";
 import { redeemGiftCard, reverseGiftCard } from "./lib/gift-cards";
 import { findTill, heartbeatDeviceTill, TILL_EXPIRED_EVENT, TILL_TAKEN_EVENT, tillBlockMessage, tillLabel, tillNeedsActivation } from "./lib/tills";
-import { isSubscriptionExpired, normalizeTillProduct } from "./lib/till-code";
+import {
+  isSubscriptionExpired,
+  normalizeTillProduct,
+  supportsKitchenDisplay,
+  usesItemGrid,
+} from "./lib/till-code";
 import { TablesScreen } from "./screens/tables/TablesScreen";
 import { RoomsScreen } from "./screens/rooms/RoomsScreen";
 import { KitchenHome } from "./screens/kitchen/KitchenHome";
@@ -123,6 +130,31 @@ type Gate =
   | "price-override"
   | "discount"
   | "refund";
+
+function isEditableTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  return ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+}
+
+function isItemSearchTarget(target: EventTarget | null) {
+  return (
+    target instanceof HTMLInputElement && target.hasAttribute("data-barcode-search")
+  );
+}
+
+/** Controlled inputs need the native setter so React sees a scanner-cleared value. */
+function clearScannerInput(target: EventTarget | null) {
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) {
+    return;
+  }
+  const prototype =
+    target instanceof HTMLInputElement
+      ? HTMLInputElement.prototype
+      : HTMLTextAreaElement.prototype;
+  Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(target, "");
+  target.dispatchEvent(new Event("input", { bubbles: true }));
+}
 
 /** Shared state for one checkout attempt, including any redemption to reverse. */
 type CheckoutContext = {
@@ -275,6 +307,7 @@ export default function App() {
   const [rooms, setRooms] = useState(createRooms);
   const [tickets, setTickets] = useState(createKitchenBoard);
   const [screen, setScreen] = useState<Screen>("home");
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [lookupNotice, setLookupNotice] = useState("");
@@ -388,6 +421,8 @@ export default function App() {
   const activeTill = tills[0] ?? findTill();
   const branchId = activeTill.branchId || null;
   const product = normalizeTillProduct(activeTill.product);
+  const displayMode = normalizeDisplayMode(settings.displayMode);
+  const kitchenDisplayAvailable = supportsKitchenDisplay(product);
   const needsActivation = tillNeedsActivation(activeTill);
   const tillClosed = needsActivation || !activeTill.paired || !activeTill.active;
   const tillMessage = tillBlockMessage(activeTill);
@@ -409,6 +444,22 @@ export default function App() {
   useEffect(() => {
     if (!needsActivation && !tillClosed) setBlockReason(null);
   }, [needsActivation, tillClosed]);
+
+  // If HQ changes the till package while the screen is open, leave a package
+  // that no longer includes Kitchen Display.
+  useEffect(() => {
+    if (screen === "kds" && !kitchenDisplayAvailable) setScreen("home");
+  }, [screen, kitchenDisplayAvailable]);
+
+  // The cart drawer only belongs to the full-items register layout.
+  useEffect(() => {
+    if (
+      displayMode !== "full-items" ||
+      (screen !== "home" && screen !== "items")
+    ) {
+      setCartDrawerOpen(false);
+    }
+  }, [displayMode, screen]);
 
   // A till that is inactive/unpaired (but not in the activation flow) must not
   // leave a cashier signed in to a till that cannot sell.
@@ -1189,7 +1240,7 @@ export default function App() {
           quantity: 1,
           unitPriceMinor: combo.priceMinor,
           image: "",
-          unit: "each",
+          unit: "set",
           isCombo: true,
         },
       ];
@@ -1232,36 +1283,148 @@ export default function App() {
     setLookupNotice(`No item for “${code}”.`);
   }
 
-  function changeQty(id: string, delta: number) {
-    if (screen === "paid" || paying || shiftLocked) return;
+  function updateQuery(value: string) {
+    setQuery(value);
+    setLookupNotice("");
+  }
+
+  function commitQuery(value: string) {
+    if (!settings.barcodeAllowManual) {
+      setLookupNotice("Manual code entry is off — scan a barcode or pick an item.");
+      return;
+    }
+    void addByCode(value, true);
+  }
+
+  // Keyboard-wedge scanners type into whatever has focus. Capture their rapid
+  // burst at window level so a cashier never has to click the search box first.
+  useEffect(() => {
+    if (screen === "settings" || screen === "paid" || screen === "kds") return;
+    if (gate || paying || handoff || loyaltyOpen || shiftLocked) return;
+
+    const GAP_MS = 160;
+    const NO_SUFFIX_PAUSE_MS = 90;
+    let buffer = "";
+    let startedAt = 0;
+    let lastAt = 0;
+    let lastTarget: EventTarget | null = null;
+    let settleTimer = 0;
+
+    const commit = (editable: boolean, scannerPaced: boolean) => {
+      const raw = buffer;
+      if (!raw) return;
+      const target = lastTarget;
+      buffer = "";
+      startedAt = 0;
+      lastAt = 0;
+      lastTarget = null;
+      window.clearTimeout(settleTimer);
+      if (editable && !scannerPaced) return;
+      const code = normalizeBarcode(raw, settings);
+      if (!code || code.length < settings.barcodeMinLength || /\s/.test(code)) return;
+      if (editable) clearScannerInput(target);
+      void addByCode(raw, true);
+    };
+
+    function onKey(event: KeyboardEvent) {
+      if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) {
+        buffer = "";
+        startedAt = 0;
+        lastAt = 0;
+        lastTarget = null;
+        window.clearTimeout(settleTimer);
+        return;
+      }
+      // The search input already handles typing, pasting, and Enter itself.
+      if (isItemSearchTarget(event.target)) return;
+
+      const editable = isEditableTarget(event.target);
+      const suffix =
+        settings.barcodeSuffix === "enter"
+          ? "Enter"
+          : settings.barcodeSuffix === "tab"
+            ? "Tab"
+            : null;
+      const now = performance.now();
+
+      if (suffix && event.key === suffix) {
+        if (!buffer) return;
+        const scannerPaced =
+          startedAt > 0 && now - startedAt <= Math.max(360, buffer.length * 60);
+        event.preventDefault();
+        event.stopPropagation();
+        commit(editable, scannerPaced);
+        return;
+      }
+
+      if (event.key.length !== 1) return;
+      if (!buffer || now - lastAt > GAP_MS) {
+        buffer = event.key;
+        startedAt = now;
+      } else {
+        buffer += event.key;
+      }
+      lastAt = now;
+      lastTarget = event.target;
+      if (buffer.length > 128) {
+        buffer = "";
+        startedAt = 0;
+        lastAt = 0;
+        lastTarget = null;
+        window.clearTimeout(settleTimer);
+        return;
+      }
+      if (!suffix && !editable) {
+        window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => commit(false, true), NO_SUFFIX_PAUSE_MS);
+      }
+    }
+
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.clearTimeout(settleTimer);
+    };
+  }, [screen, gate, paying, handoff, loyaltyOpen, shiftLocked, settings, addByCode]);
+
+  function setQty(id: string, quantity: number): boolean {
+    if (screen === "paid" || paying || shiftLocked) return false;
     const line = cart.find((row) => row.id === id);
-    if (line && delta > 0 && settings.blockNegativeStock) {
+    if (!line) return false;
+    const next = Math.floor(quantity);
+    if (!Number.isFinite(next) || next < 1) {
+      setCart((current) => current.filter((row) => row.id !== id));
+      return true;
+    }
+    const increase = next - line.quantity;
+    if (increase > 0 && settings.blockNegativeStock) {
       if (line.isCombo) {
         const combo = combos.find((row) => row.id === line.itemId);
-        if (combo && line.quantity + delta > combo.availableSets) {
+        if (combo && next > combo.availableSets) {
           setLookupNotice(
             `Only ${combo.availableSets} ${combo.availableSets === 1 ? "set" : "sets"} of ${combo.name} available.`,
           );
-          return;
+          return false;
         }
       }
       const item = catalog.find((row) => row.id === line.itemId);
-      if (item && line.quantity + delta > item.onHand) {
-        setLookupNotice(
-          `Only ${item.onHand} ${item.name} on hand.`,
-        );
-        return;
+      if (item && next > item.onHand) {
+        setLookupNotice(`Only ${item.onHand} ${item.name} on hand.`);
+        return false;
       }
     }
     setCart((current) =>
       current
-        .map((row) =>
-          row.id === id
-            ? { ...row, quantity: Math.max(0, row.quantity + delta) }
-            : row,
-        )
+        .map((row) => (row.id === id ? { ...row, quantity: next } : row))
         .filter((row) => row.quantity > 0),
     );
+    return true;
+  }
+
+  function changeQty(id: string, delta: number) {
+    const line = cart.find((row) => row.id === id);
+    if (!line) return;
+    setQty(id, line.quantity + delta);
   }
 
   function changePrice(id: string, unitPriceMinor: number) {
@@ -2132,7 +2295,7 @@ export default function App() {
       return;
     }
     if (action === "hold") {
-      setHoldOpen(true);
+      if (settings.allowHolds) setHoldOpen(true);
       return;
     }
     if (action === "saved") {
@@ -2226,15 +2389,38 @@ export default function App() {
   }
 
   const fullscreen = screen === "settings";
+  const registerScreen = screen === "home" || screen === "items";
+  const fullCartMode = displayMode === "full-cart" && registerScreen;
+  const fullItemsMode = displayMode === "full-items" && registerScreen;
+  const compactMode = displayMode === "compact" && registerScreen;
+  const cartOpen = fullItemsMode && cartDrawerOpen;
+  const shellClass = fullscreen
+    ? "shell shell-full"
+    : fullCartMode
+      ? "shell shell-cart"
+      : fullItemsMode
+        ? "shell shell-items"
+        : compactMode
+          ? "shell shell-compact"
+          : "shell";
+  const activeHolds = settings.autoCancelExpiredHolds
+    ? pruneExpiredHolds(holds)
+    : holds;
+  const parkCount = activeHolds.filter(
+    (hold) => settings.showHoldsOnAllTills || hold.tillKey === activeTill.name,
+  ).length;
   const copy = gate ? GATE_COPY[gate] : null;
 
   return (
-    <div className={fullscreen ? "shell shell-full" : "shell"}>
+    <div className={shellClass}>
       {!fullscreen && (
         <Sidebar
           product={product}
+          parkCount={parkCount}
           active={
-            screen === "kds"
+            cartOpen
+              ? "orders"
+              : screen === "kds" && kitchenDisplayAvailable
               ? "kds"
               : screen === "items"
                 ? "items"
@@ -2243,7 +2429,7 @@ export default function App() {
                   : screen === "payment" || screen === "split" || screen === "paid"
                     ? "orders"
                     : screen === "home"
-                      ? product === "supermarket"
+                      ? usesItemGrid(product)
                         ? "home"
                         : product === "restaurant"
                           ? "tables"
@@ -2255,7 +2441,7 @@ export default function App() {
           onSelect={(id) => {
             if (shiftLocked) return;
             const homeNav: NavId =
-              product === "supermarket"
+              usesItemGrid(product)
                 ? "home"
                 : product === "restaurant"
                   ? "tables"
@@ -2264,16 +2450,20 @@ export default function App() {
                     : "kitchen";
             if (id === homeNav) setScreen("home");
             if (id === "items") setScreen("items");
-            if (id === "orders" && !empty) setScreen("payment");
+            if (id === "orders" && !empty) {
+              if (fullItemsMode) setCartDrawerOpen(true);
+              else setScreen("payment");
+            }
             if (id === "saved") setScreen("saved");
-            if (id === "kds") setScreen("kds");
+            if (id === "kds" && kitchenDisplayAvailable) setScreen("kds");
           }}
           onSettings={requestSettings}
           onLogout={() => requestGate("logout")}
         />
       )}
+      {!fullCartMode && (
       <main className={fullscreen ? "stage-full" : "stage"}>
-        {(screen === "home" || screen === "items") && product === "supermarket" && (
+        {(screen === "home" || screen === "items") && usesItemGrid(product) && (
           <ItemsScreen
             mode={screen === "home" ? "home" : "items"}
             items={items}
@@ -2285,17 +2475,8 @@ export default function App() {
             onAddCombo={addCombo}
             branchId={branchId}
             query={query}
-            onQuery={(value) => {
-              setQuery(value);
-              setLookupNotice("");
-            }}
-            onCommitQuery={(value) => {
-              if (!settings.barcodeAllowManual) {
-                setLookupNotice("Manual code entry is off — scan a barcode or pick from the grid.");
-                return;
-              }
-              void addByCode(value, true);
-            }}
+            onQuery={updateQuery}
+            onCommitQuery={commitQuery}
             notice={lookupNotice}
           />
         )}
@@ -2325,7 +2506,7 @@ export default function App() {
             onNew={newKitchenTicket}
           />
         )}
-        {screen === "items" && product !== "supermarket" && (
+        {screen === "items" && !usesItemGrid(product) && (
           <ItemsScreen
             mode="items"
             items={items}
@@ -2337,17 +2518,8 @@ export default function App() {
             onAddCombo={addCombo}
             branchId={branchId}
             query={query}
-            onQuery={(value) => {
-              setQuery(value);
-              setLookupNotice("");
-            }}
-            onCommitQuery={(value) => {
-              if (!settings.barcodeAllowManual) {
-                setLookupNotice("Manual code entry is off — scan a barcode or pick from the grid.");
-                return;
-              }
-              void addByCode(value, true);
-            }}
+            onQuery={updateQuery}
+            onCommitQuery={commitQuery}
             notice={lookupNotice}
           />
         )}
@@ -2432,7 +2604,7 @@ export default function App() {
             onBack={() => setScreen("home")}
           />
         )}
-        {screen === "kds" && (
+        {screen === "kds" && kitchenDisplayAvailable && (
           <KitchenDisplay
             tickets={tickets}
             onAdvance={advanceTicket}
@@ -2470,9 +2642,55 @@ export default function App() {
           />
         )}
       </main>
+      )}
+      {!fullscreen && cartOpen && (
+        <button
+          type="button"
+          className="cart-scrim"
+          aria-label="Close cart"
+          onClick={() => setCartDrawerOpen(false)}
+        />
+      )}
+      {!fullscreen && fullItemsMode && !cartOpen && (
+        <button
+          type="button"
+          className="cart-fab"
+          onClick={() => setCartDrawerOpen(true)}
+          aria-label="Open cart"
+        >
+          <ShoppingCart size={20} strokeWidth={2} />
+          {cart.length > 0 && <span>{cart.length}</span>}
+        </button>
+      )}
       {!fullscreen && (
-      <div className="right-col">
+      <div className={cartOpen ? "right-col drawer-open" : "right-col"}>
         <ProfileMenu user={session} onAction={onMenu} />
+        {fullCartMode && (
+          <form
+            className="cart-search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              commitQuery(query);
+            }}
+          >
+            <Search size={17} />
+            <input
+              data-barcode-search
+              value={query}
+              autoComplete="off"
+              placeholder="Scan or search items"
+              aria-label="Scan or search items"
+              onChange={(event) => updateQuery(event.target.value)}
+              onPaste={(event) => {
+                const value = event.clipboardData.getData("text").trim();
+                if (!value || /\s/.test(value)) return;
+                event.preventDefault();
+                updateQuery(value);
+                commitQuery(value);
+              }}
+            />
+          </form>
+        )}
         <CurrentOrder
           staff={session}
           tableLabel={
@@ -2490,6 +2708,7 @@ export default function App() {
           }
 lines={cart}
             onQty={changeQty}
+          onSetQty={setQty}
           onPrice={changePrice}
           discountMinor={discountMinor}
           promotion={promotion}
@@ -2498,7 +2717,10 @@ lines={cart}
           onSaleDetail={(key, value) =>
             setSaleDetails((current) => ({ ...current, [key]: value }))
           }
-          onContinue={continueAction}
+          onContinue={() => {
+            setCartDrawerOpen(false);
+            continueAction();
+          }}
           continueLabel={continueLabel}
           continueDisabled={
             paying ||
@@ -2617,7 +2839,9 @@ lines={cart}
           itemCount={cart.length}
           totalMinor={totals.totalMinor}
           currency={settings.currency}
-          requireName={settings.requireNameOnHold}
+          parkName={nextParkName(
+            settings.autoCancelExpiredHolds ? pruneExpiredHolds(holds) : holds,
+          )}
           expiryMinutes={settings.autoCancelExpiredHolds ? settings.holdExpiryMinutes : 0}
           onHold={parkOrder}
           onCancel={() => setHoldOpen(false)}

@@ -1,9 +1,9 @@
 # POS
 
-A full-stack point-of-sale platform for **supermarkets, hotels, restaurants, and
-dark kitchens**. Run sales at the till, manage your business from a web HQ
-console, look up prices on the shop floor, and keep everything in sync through
-one shared API.
+A full-stack point-of-sale platform for **supermarkets, pharmacies, industry,
+hotels, restaurants, and dark kitchens**. Run sales at the till, manage your
+business from a web HQ console, look up prices on the shop floor, and keep
+everything in sync through one shared API.
 
 This repository is a **monorepo** of five applications that work together. There
 is no single root `package.json` — each app is installed and run from its own

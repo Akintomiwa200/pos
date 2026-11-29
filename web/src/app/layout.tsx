@@ -70,7 +70,7 @@ export const metadata: Metadata = {
     default: "POS",
     template: "%s · POS",
   },
-  description: "Till, HQ, and price check for supermarket, hotel, and restaurant POS",
+  description: "Till, HQ, and price check for retail, pharmacy, industry, hotel, restaurant, and dark kitchen POS",
 };
 
 export default function RootLayout({

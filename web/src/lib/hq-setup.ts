@@ -154,6 +154,8 @@ export type HqOrgSettings = {
   allowPriceOverride: boolean;
   requireManagerPin: boolean;
   allowDiscounts: boolean;
+  allowHolds: boolean;
+  displayMode: "split" | "full-cart" | "full-items" | "compact";
   maxDiscountPercent: number;
   allowPartialRefunds: boolean;
   restockOnRefund: boolean;

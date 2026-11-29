@@ -93,6 +93,8 @@ const SETTINGS_DEFAULTS: HqOrgSettings = {
   allowPriceOverride: false,
   requireManagerPin: true,
   allowDiscounts: true,
+  allowHolds: true,
+  displayMode: "split",
   maxDiscountPercent: 20,
   allowPartialRefunds: true,
   restockOnRefund: true,

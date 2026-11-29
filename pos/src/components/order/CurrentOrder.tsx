@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CartLine } from "../../lib/types";
 import type { AppliedPromotion } from "../../lib/promotions";
 import { computeLineTotals, formatMoney } from "../../lib/types";
@@ -16,6 +16,7 @@ type Props = {
   discountMinor?: number;
   promotion?: AppliedPromotion | null;
   onQty: (id: string, delta: number) => void;
+  onSetQty: (id: string, quantity: number) => boolean;
   onPrice?: (id: string, unitPriceMinor: number) => void;
   onRegisterAction?: (action: RegisterAction) => void;
   saleDetails: Record<string, string>;
@@ -48,6 +49,7 @@ export function CurrentOrder({
   discountMinor = 0,
   promotion = null,
   onQty,
+  onSetQty,
   onPrice,
   onRegisterAction,
   onSaleDetail,
@@ -59,6 +61,14 @@ export function CurrentOrder({
   const [members, setMembers] = useState<LoyaltyMember[]>([]);
   const [customerSearch, setCustomerSearch] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<LoyaltyMember | null>(null);
+  const [scrollActive, setScrollActive] = useState(false);
+  const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimer.current) clearTimeout(scrollTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,9 +91,12 @@ export function CurrentOrder({
     discountMinor + (promotion?.discountMinor ?? 0),
   );
   const totals = computeLineTotals(lines, rates, effectiveDiscountMinor);
-  const actions = rates.registerQuickButtons.filter(
-    (button) => button.active && button.kind === "action",
-  );
+  const actions = rates.registerQuickButtons.filter((button) => {
+    if (!button.active || button.kind !== "action") return false;
+    if (button.value === "discount") return rates.allowDiscounts;
+    if (button.value === "hold") return rates.allowHolds;
+    return true;
+  });
   const saleFields = [...rates.registerSaleFields]
     .filter((field) => field.mode !== "hidden")
     .sort((a, b) => a.order - b.order);
@@ -125,11 +138,34 @@ export function CurrentOrder({
     setSelectedCustomer(null);
   }
 
+  function flashScrollbar() {
+    setScrollActive(true);
+    if (scrollTimer.current) clearTimeout(scrollTimer.current);
+    const touch = window.matchMedia?.("(pointer: coarse)").matches;
+    scrollTimer.current = setTimeout(
+      () => setScrollActive(false),
+      touch ? 2400 : 1400,
+    );
+  }
+
   function clearCustomer() {
     setSelectedCustomer(null);
     setCustomerSearch("");
     for (const key of ["customer", "phone", "email", "loyalty"]) {
       onSaleDetail(key, "");
+    }
+  }
+
+  function commitQty(raw: string, line: CartLine, input: HTMLInputElement) {
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value < 1) {
+      input.value = String(line.quantity);
+      return;
+    }
+    const next = Math.floor(value);
+    input.value = String(next);
+    if (next !== line.quantity && !onSetQty(line.id, next)) {
+      input.value = String(line.quantity);
     }
   }
 
@@ -174,7 +210,12 @@ export function CurrentOrder({
           <span>{staff.name}</span>
         </div>
 
-        <div className="order-lines">
+        <div
+          className={`order-lines ${scrollActive ? "scroll-active" : ""}`}
+          onScroll={flashScrollbar}
+          onPointerEnter={flashScrollbar}
+          onPointerDown={flashScrollbar}
+        >
           {lines.length === 0 ? (
             <div className="order-empty">
               <div className="order-empty-icon" aria-hidden="true">
@@ -184,7 +225,10 @@ export function CurrentOrder({
               <p>Tap a product, or search by name, SKU, or barcode to start this sale.</p>
             </div>
           ) : (
-            lines.map((line) => (
+            lines.map((line) => {
+              const unitCode = line.isCombo ? "set" : line.unit ?? "each";
+              const unitLabel = line.isCombo ? "set" : line.unitLabel;
+              return (
               <div className="line" key={line.id}>
                 {line.image ? (
                   <img src={line.image} alt="" />
@@ -195,12 +239,7 @@ export function CurrentOrder({
                 )}
                 <div className="line-body">
                   <div className="line-top">
-                    <div className="line-name">
-                      {line.isCombo ? (
-                        <span className="combo-badge">COMBO</span>
-                      ) : null}
-                      {line.name}
-                    </div>
+                    <div className="line-name">{line.name}</div>
                     <button
                       type="button"
                       className="line-del"
@@ -229,7 +268,7 @@ export function CurrentOrder({
                     ) : (
                       <>
                         {formatMoney(line.unitPriceMinor)}{" "}
-                        {formatPricePer(line.unit ?? "each", line.unitLabel)}
+                        {formatPricePer(unitCode, unitLabel)}
                       </>
                     )}
                   </div>
@@ -242,7 +281,23 @@ export function CurrentOrder({
                       >
                         <Minus size={12} strokeWidth={2.4} />
                       </button>
-                      <span>{line.quantity}</span>
+                      <input
+                        className="line-qty"
+                        type="number"
+                        min={1}
+                        step={1}
+                        inputMode="numeric"
+                        defaultValue={line.quantity}
+                        key={`${line.id}-${line.quantity}`}
+                        aria-label={`Quantity for ${line.name}`}
+                        onBlur={(event) =>
+                          commitQty(event.currentTarget.value, line, event.currentTarget)
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") event.currentTarget.blur();
+                        }}
+                        onFocus={(event) => event.currentTarget.select()}
+                      />
                       <button
                         type="button"
                         onClick={() => onQty(line.id, 1)}
@@ -257,7 +312,8 @@ export function CurrentOrder({
                   </div>
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
 

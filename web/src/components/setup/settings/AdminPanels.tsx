@@ -175,6 +175,35 @@ export function SalesPanel({
         />
       </SettingsCard>
 
+      <SettingsCard
+        title="Register layout"
+        copy="How the till presents products and the current order. Syncs to registers on heartbeat."
+      >
+        <SettingRow
+          title="Display mode"
+          description="Split keeps products and cart together; full cart hides the grid; full items opens the cart from the sidebar; compact narrows it."
+          control={
+            <select
+              className={fieldClass}
+              value={draft.displayMode}
+              disabled={busy}
+              aria-label="Display mode"
+              onChange={(event) =>
+                onChange({
+                  ...draft,
+                  displayMode: event.target.value as HqOrgSettings["displayMode"],
+                })
+              }
+            >
+              <option value="split">Split — products + cart</option>
+              <option value="full-cart">Full cart</option>
+              <option value="full-items">Full items — cart drawer</option>
+              <option value="compact">Compact cart</option>
+            </select>
+          }
+        />
+      </SettingsCard>
+
       <SettingsCard title="Refunds" copy="Controls after a sale is completed.">
         <SettingRow
           title="Require manager PIN"
@@ -223,6 +252,17 @@ export function SalesPanel({
       </SettingsCard>
 
       <SettingsCard title="Holds & printing" copy="Parked tickets and receipt hardware.">
+        <SettingRow
+          title="Allow holds"
+          description="Cashiers can park orders from the register."
+          control={
+            <Switch
+              checked={draft.allowHolds}
+              disabled={busy}
+              onChange={(v) => onToggle("allowHolds", v)}
+            />
+          }
+        />
         <div className="grid gap-3 border-b border-pos-border/50 px-5 py-4 sm:grid-cols-2 sm:px-6">
           <Field label="Hold expiry (minutes)" error={errors.holdExpiryMinutes}>
             <input

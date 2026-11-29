@@ -455,7 +455,7 @@ const GUIDES: { title: string; steps: string[] }[] = [
   {
     title: "Barcode scanning",
     steps: [
-      "Click the search bar on Home or Items and scan the product code.",
+      "Scan the product code from anywhere on the till — no need to click the search bar first.",
       "A matching item is added to the order; a short tone confirms the match.",
       "Settings → Barcode controls the minimum length, prefix, zeros, and manual entry.",
     ],

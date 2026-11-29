@@ -180,6 +180,8 @@ export type HqOrgSettings = {
   allowPriceOverride: boolean;
   requireManagerPin: boolean;
   allowDiscounts: boolean;
+  allowHolds: boolean;
+  displayMode: "split" | "full-cart" | "full-items" | "compact";
   maxDiscountPercent: number;
   allowPartialRefunds: boolean;
   restockOnRefund: boolean;
@@ -308,6 +310,8 @@ export const SEED_SETTINGS: HqOrgSettings = {
   allowPriceOverride: false,
   requireManagerPin: true,
   allowDiscounts: true,
+  allowHolds: true,
+  displayMode: "split",
   maxDiscountPercent: 20,
   allowPartialRefunds: true,
   restockOnRefund: true,

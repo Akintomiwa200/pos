@@ -8,6 +8,16 @@ const verticals = [
     copy: "Barcode-first selling, procurement, and shrink control. Tables and KDS stay off.",
   },
   {
+    href: "/solutions/pharmacy",
+    title: "Pharmacy",
+    copy: "Dispensary counter, batch and expiry control, and repeat-customer records.",
+  },
+  {
+    href: "/solutions/industry",
+    title: "Industry",
+    copy: "Factory outlet sales, production batches and trade credit.",
+  },
+  {
     href: "/solutions/hotel",
     title: "Hotel",
     copy: "Outlets, room charge, and a night audit that still posts through the same till licence.",
@@ -30,7 +40,7 @@ export default function SolutionsPage() {
       <PageHero
         kicker="Solutions"
         title="The same stack, tuned per trade."
-        copy="Issue tills in HQ, activate on the device, then run supermarket, hotel, restaurant, or dark-kitchen operations."
+        copy="Issue tills in HQ, activate on the device, then run supermarket, pharmacy, industry, hotel, restaurant, or dark-kitchen operations."
       />
       <div className="mx-auto grid max-w-6xl gap-4 px-4 py-12 sm:px-6 md:grid-cols-2">
         {verticals.map((item) => (

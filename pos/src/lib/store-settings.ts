@@ -15,7 +15,14 @@ export const SETTINGS_EVENT = "pos-settings";
 export type SyncMode = "daily" | "realtime";
 export type StockMode = "online" | "offline" | "both";
 export type BarcodeSuffix = "enter" | "tab" | "none";
+export type TillDisplayMode = "split" | "full-cart" | "full-items" | "compact";
 export type LoyaltyPrompt = "card" | "phone" | "either";
+
+export function normalizeDisplayMode(value?: string | null): TillDisplayMode {
+  return value === "full-cart" || value === "full-items" || value === "compact"
+    ? value
+    : "split";
+}
 export type ReceiptPaper = "80mm" | "58mm";
 export type GatewayId = "paystack" | "moniepoint" | "flutterwave";
 
@@ -29,6 +36,9 @@ export type StoreSettings = {
   showOutOfStock: boolean;
   allowPriceOverride: boolean;
   allowDiscounts: boolean;
+  allowHolds: boolean;
+  /** Layout preset for the register screen. */
+  displayMode: TillDisplayMode;
   maxDiscountPercent: number;
   trackStockOnTill: boolean;
   stockMode: StockMode;
@@ -171,6 +181,8 @@ export function defaultStoreSettings(): StoreSettings {
     showOutOfStock: true,
     allowPriceOverride: false,
     allowDiscounts: true,
+    allowHolds: true,
+    displayMode: "split",
     maxDiscountPercent: 20,
     trackStockOnTill: true,
     stockMode: "both",

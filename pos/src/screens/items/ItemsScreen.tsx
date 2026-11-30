@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ChevronRight, Filter, Plus, Search, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Filter, Layers, Plus, Search, X } from "lucide-react";
 import type { CatalogItem } from "../../lib/types";
 import { formatMoney, sellPrice } from "../../lib/types";
 import { formatPricePer, formatStock } from "../../lib/units";
 import { findCatalogByCode } from "../../lib/catalog";
+import { DISPLAY_MODE_OPTIONS } from "../../lib/display-modes";
 import type { ComboView } from "../../lib/combos";
 import { groupIntoFamilies } from "../../lib/variants";
-import { normalizeBarcode } from "../../lib/store-settings";
+import {
+  normalizeBarcode,
+  patchStoreSettings,
+  type StoreSettings,
+} from "../../lib/store-settings";
 import { useStoreSettings } from "../../lib/use-store-settings";
 import type { RegisterQuickButton } from "../../lib/register-config";
 
 type StockFilter = "all" | "in" | "low" | "out";
-type PriceFilter = "all" | "under2" | "mid" | "over5";
+type PriceFilter = "all" | "low" | "mid" | "high";
 type SortFilter = "default" | "name" | "price-asc" | "price-desc" | "stock";
 
 const STOCK_OPTIONS: { id: StockFilter; label: string }[] = [
@@ -21,16 +26,11 @@ const STOCK_OPTIONS: { id: StockFilter; label: string }[] = [
   { id: "out", label: "Out of stock" },
 ];
 
-const PRICE_OPTIONS: { id: PriceFilter; label: string }[] = [
-  { id: "all", label: "Any price" },
-  { id: "under2", label: "Under â‚¦2,000" },
-  { id: "mid", label: "â‚¦2,000 â€“ â‚¦5,000" },
-  { id: "over5", label: "Over â‚¦5,000" },
-];
+const PRICE_FILTER_IDS: PriceFilter[] = ["all", "low", "mid", "high"];
 
 const SORT_OPTIONS: { id: SortFilter; label: string }[] = [
   { id: "default", label: "Default" },
-  { id: "name", label: "Name Aâ€“Z" },
+  { id: "name", label: "Name A–Z" },
   { id: "price-asc", label: "Price: low to high" },
   { id: "price-desc", label: "Price: high to low" },
   { id: "stock", label: "Stock on hand" },
@@ -51,13 +51,38 @@ type Props = {
   onQuery: (value: string) => void;
   onCommitQuery: (value: string) => void;
   notice?: string;
+  /** Visual expression tied to the till display mode. */
+  layout?: "split" | "wall" | "rail";
 };
 
-function matchesPrice(item: CatalogItem, price: PriceFilter, branchId?: string | null) {
-  if (price === "under2") return sellPrice(item, branchId) < 200_000;
-  if (price === "mid") return sellPrice(item, branchId) >= 200_000 && sellPrice(item, branchId) <= 500_000;
-  if (price === "over5") return sellPrice(item, branchId) > 500_000;
-  return true;
+type PriceBand = { lowMax: number; highMax: number };
+
+/** Price bands come from the live catalogue, never from fixed currency data. */
+function priceBand(items: CatalogItem[], branchId?: string | null): PriceBand {
+  const prices = items
+    .map((item) => sellPrice(item, branchId))
+    .filter((value) => Number.isFinite(value) && value >= 0)
+    .sort((a, b) => a - b);
+  if (prices.length === 0) return { lowMax: 0, highMax: 0 };
+  const lowIndex = Math.floor((prices.length - 1) / 3);
+  const highIndex = Math.floor(((prices.length - 1) * 2) / 3);
+  return {
+    lowMax: prices[lowIndex] ?? 0,
+    highMax: prices[highIndex] ?? prices[lowIndex] ?? 0,
+  };
+}
+
+function matchesPrice(
+  item: CatalogItem,
+  price: PriceFilter,
+  branchId: string | null | undefined,
+  band: PriceBand,
+) {
+  if (price === "all") return true;
+  const value = sellPrice(item, branchId);
+  if (price === "low") return value < band.lowMax;
+  if (price === "mid") return value >= band.lowMax && value <= band.highMax;
+  return value > band.highMax;
 }
 
 function matchesStock(
@@ -85,15 +110,40 @@ export function ItemsScreen({
   onQuery,
   onCommitQuery,
   notice,
+  layout = "split",
 }: Props) {
   const settings = useStoreSettings();
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [filterCategories, setFilterCategories] = useState<string[] | null>(null);
   const [stock, setStock] = useState<StockFilter>("all");
   const [price, setPrice] = useState<PriceFilter>("all");
   const [sort, setSort] = useState<SortFilter>("default");
+
+  const priceBandValue = useMemo(
+    () => priceBand(items, branchId),
+    [items, branchId],
+  );
+  const priceOptions = useMemo(() => {
+    const money = (value: number) => formatMoney(value, settings.currency);
+    return PRICE_FILTER_IDS.map((id) => ({
+      id,
+      label:
+        id === "all"
+          ? "Any price"
+          : id === "low"
+            ? priceBandValue.lowMax > 0
+              ? `Below ${money(priceBandValue.lowMax)}`
+              : "Lowest price"
+            : id === "mid"
+              ? `${money(priceBandValue.lowMax)} – ${money(priceBandValue.highMax)}`
+              : priceBandValue.highMax > priceBandValue.lowMax
+                ? `Above ${money(priceBandValue.highMax)}`
+                : "Highest price",
+    }));
+  }, [priceBandValue, settings.currency]);
 
   const chips = useMemo(() => {
     const names = Array.from(
@@ -138,7 +188,7 @@ export function ItemsScreen({
         return false;
       }
       if (!matchesStock(item, stock, lowQty)) return false;
-      if (!matchesPrice(item, price, branchId)) return false;
+      if (!matchesPrice(item, price, branchId, priceBandValue)) return false;
       if (stock !== "out" && !settings.showOutOfStock && item.onHand <= 0) {
         return false;
       }
@@ -155,7 +205,7 @@ export function ItemsScreen({
       ordered.sort((a, b) => b.onHand - a.onHand);
     }
     return ordered;
-  }, [items, settings, activeCategory, stock, price, sort, branchId, category, filterCategories]);
+  }, [items, settings, activeCategory, stock, price, sort, branchId, category, filterCategories, priceBandValue]);
 
   const families = useMemo(() => groupIntoFamilies(visibleItems), [visibleItems]);
   const quickButtons = useMemo(
@@ -244,7 +294,7 @@ export function ItemsScreen({
     if (price !== "all") {
       rows.push({
         key: "price",
-        label: PRICE_OPTIONS.find((row) => row.id === price)?.label ?? price,
+        label: priceOptions.find((row) => row.id === price)?.label ?? price,
         clear: () => setPrice("all"),
       });
     }
@@ -256,7 +306,7 @@ export function ItemsScreen({
       });
     }
     return rows;
-  }, [filterCategories, stock, price, sort, mode]);
+  }, [filterCategories, stock, price, sort, mode, priceOptions]);
 
   useEffect(() => {
     if (mode !== "items" || chips.length === 0) return;
@@ -338,8 +388,11 @@ export function ItemsScreen({
                 ? "Combos"
                 : category);
 
+  const catalogClass =
+    layout === "split" ? "catalog" : `catalog catalog-${layout}`;
+
   return (
-    <section className="catalog">
+    <section className={catalogClass}>
       <div className="header">
         <nav className="crumb" aria-label="Breadcrumb">
           <span>{mode === "home" ? "Home" : "Items"}</span>
@@ -369,6 +422,53 @@ export function ItemsScreen({
             placeholder="Type name, SKU, or barcode"
           />
         </form>
+        <div className="filter-wrap" style={{ position: "relative" }}>
+          <button
+            className="nav-btn"
+            type="button"
+            title="Display mode"
+            aria-label="Display mode"
+            aria-expanded={modeMenuOpen}
+            aria-haspopup="menu"
+            onClick={() => setModeMenuOpen((o) => !o)}
+            style={{ width: "auto", padding: "0 10px", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 5 }}
+          >
+            <Layers size={15} />
+            <span>Mode</span>
+            <ChevronDown size={13} />
+          </button>
+          {modeMenuOpen && (
+            <div className="mode-menu" role="menu" aria-label="Display mode">
+              <div className="mode-menu-header">Display mode</div>
+              {[
+                { value: "split", name: "Split — standard counter", description: "Products and order side by side" },
+                { value: "full-cart", name: "Checkout board", description: "Wide scan-and-pay desk" },
+                { value: "full-items", name: "Product wall", description: "Full catalogue with basket drawer" },
+                { value: "compact", name: "Quick rail", description: "Dense cashier layout" },
+                { value: "restro", name: "Restaurant till", description: "Live table map and item grid" },
+                { value: "kiosk", name: "Self-order kiosk", description: "Touch catalogue with tray" },
+                { value: "drive-thru", name: "Drive-thru", description: "Quick keys with parked orders" },
+              ].map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={settings.displayMode === option.value}
+                  className={`mode-option ${settings.displayMode === option.value ? "active" : ""}`}
+                  onClick={() => {
+                    patchStoreSettings({
+                      displayMode: option.value as StoreSettings["displayMode"],
+                    });
+                    setModeMenuOpen(false);
+                  }}
+                >
+                  <span className="mode-name">{option.name}</span>
+                  <span className="mode-desc">{option.description}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="filter-wrap" ref={panelRef}>
           <button
             className={`nav-btn ${filterOpen || activeFilters.length ? "filter-on" : ""}`}

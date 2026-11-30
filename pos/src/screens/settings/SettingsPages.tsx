@@ -1042,7 +1042,7 @@ export function SalesSettings() {
       <SetCard title="Register layout">
         <SetRow
           label="Display mode"
-          hint="Choose how products and the current order share the till screen"
+          hint="Choose how the live catalogue and current order are arranged on this till"
         >
           <SelectField
             value={settings.displayMode}
@@ -1050,10 +1050,13 @@ export function SalesSettings() {
               patch({ displayMode: displayMode as StoreSettings["displayMode"] })
             }
             options={[
-              { value: "split", label: "Split — products + cart" },
-              { value: "full-cart", label: "Full cart" },
-              { value: "full-items", label: "Full items — cart drawer" },
-              { value: "compact", label: "Compact cart" },
+              { value: "split", label: "Split — standard counter" },
+              { value: "full-cart", label: "Checkout board" },
+              { value: "full-items", label: "Product wall — basket drawer" },
+              { value: "compact", label: "Quick rail" },
+              { value: "restro", label: "Restaurant till — live table map" },
+              { value: "kiosk", label: "Self-order kiosk — touch catalogue" },
+              { value: "drive-thru", label: "Drive-thru — parked orders" },
             ]}
           />
         </SetRow>

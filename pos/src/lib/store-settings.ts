@@ -15,11 +15,23 @@ export const SETTINGS_EVENT = "pos-settings";
 export type SyncMode = "daily" | "realtime";
 export type StockMode = "online" | "offline" | "both";
 export type BarcodeSuffix = "enter" | "tab" | "none";
-export type TillDisplayMode = "split" | "full-cart" | "full-items" | "compact";
+export type TillDisplayMode =
+  | "split"
+  | "restro"
+  | "full-cart"
+  | "full-items"
+  | "compact"
+  | "kiosk"
+  | "drive-thru";
 export type LoyaltyPrompt = "card" | "phone" | "either";
 
 export function normalizeDisplayMode(value?: string | null): TillDisplayMode {
-  return value === "full-cart" || value === "full-items" || value === "compact"
+  return value === "restro" ||
+    value === "full-cart" ||
+    value === "full-items" ||
+    value === "compact" ||
+    value === "kiosk" ||
+    value === "drive-thru"
     ? value
     : "split";
 }
@@ -360,6 +372,13 @@ export function loadStoreSettings(): StoreSettings {
 export function saveStoreSettings(settings: StoreSettings) {
   localStorage.setItem(KEY, JSON.stringify(settings));
   window.dispatchEvent(new Event(SETTINGS_EVENT));
+}
+
+export function patchStoreSettings(patch: Partial<StoreSettings>): StoreSettings {
+  const current = loadStoreSettings();
+  const next = { ...current, ...patch };
+  saveStoreSettings(next);
+  return next;
 }
 
 export function enabledTenders(settings = loadStoreSettings()) {

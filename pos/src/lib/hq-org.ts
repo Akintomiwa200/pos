@@ -82,7 +82,14 @@ export type HqOrgSnapshot = {
     allowPriceOverride?: boolean;
     allowDiscounts?: boolean;
     allowHolds?: boolean;
-    displayMode?: "split" | "full-cart" | "full-items" | "compact";
+    displayMode?:
+      | "split"
+      | "restro"
+      | "full-cart"
+      | "full-items"
+      | "compact"
+      | "kiosk"
+      | "drive-thru";
     maxDiscountPercent?: number;
     requireManagerPin?: boolean;
     allowPartialRefunds?: boolean;

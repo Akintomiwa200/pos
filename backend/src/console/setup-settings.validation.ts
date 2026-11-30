@@ -33,7 +33,15 @@ const UI_FONTS = new Set([
 ]);
 const UI_ACCENTS = new Set(["macaron", "teal", "blue", "amber", "rose", "violet"]);
 const UI_DENSITIES = new Set(["comfortable", "compact"]);
-const DISPLAY_MODES = new Set(["split", "full-cart", "full-items", "compact"]);
+const DISPLAY_MODES = new Set([
+  "split",
+  "restro",
+  "full-cart",
+  "full-items",
+  "compact",
+  "kiosk",
+  "drive-thru",
+]);
 
 const HEX_COLOR = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
 const CURRENCY = /^[A-Z]{3}$/;

@@ -24,6 +24,9 @@ type Props = {
   onContinue: () => void;
   continueLabel?: string;
   continueDisabled?: boolean;
+  /** Visual expression tied to the till display mode. */
+  layout?: "split" | "checkout" | "drawer" | "rail";
+  heading?: string;
 };
 
 const ACTION_ICONS: Record<RegisterAction, typeof Percent> = {
@@ -52,12 +55,16 @@ export function CurrentOrder({
   onSetQty,
   onPrice,
   onRegisterAction,
+  saleDetails,
   onSaleDetail,
   onContinue,
   continueLabel = "Continue",
   continueDisabled = false,
+  layout = "split",
+  heading: headingProp,
 }: Props) {
   const rates = useStoreSettings();
+  const money = (value: number) => formatMoney(value, rates.currency);
   const [members, setMembers] = useState<LoyaltyMember[]>([]);
   const [customerSearch, setCustomerSearch] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<LoyaltyMember | null>(null);
@@ -100,6 +107,8 @@ export function CurrentOrder({
   const saleFields = [...rates.registerSaleFields]
     .filter((field) => field.mode !== "hidden")
     .sort((a, b) => a.order - b.order);
+  const customerField = saleFields.find((field) => field.key === "customer");
+  const extraSaleFields = saleFields.filter((field) => field.key !== "customer");
   function findMembers(value: string) {
     const query = value.trim().toLowerCase();
     if (!query) return [];
@@ -136,6 +145,9 @@ export function CurrentOrder({
   function onCustomerSearch(value: string) {
     setCustomerSearch(value);
     setSelectedCustomer(null);
+    // Typed names count as the customer field too, so a required customer
+    // configured in HQ can be satisfied without picking a loyalty member.
+    onSaleDetail("customer", value);
   }
 
   function flashScrollbar() {
@@ -169,11 +181,22 @@ export function CurrentOrder({
     }
   }
 
+  const layoutClass = layout === "split" ? "" : ` order-${layout}`;
+  const heading =
+    headingProp ??
+    (layout === "checkout"
+      ? "Checkout"
+      : layout === "drawer"
+        ? "Basket"
+        : layout === "rail"
+          ? "Quick sale"
+          : "Current Order");
+
   return (
-    <aside className="order-wrap">
-      <div className="order">
+    <aside className={`order-wrap${layoutClass}`}>
+      <div className={`order${layoutClass}`}>
         <div className="order-heading">
-          <h2>Current Order</h2>
+          <h2>{heading}</h2>
           {orderLabel ? (
             <div className="order-customer-line">
               <div
@@ -267,7 +290,7 @@ export function CurrentOrder({
                       />
                     ) : (
                       <>
-                        {formatMoney(line.unitPriceMinor)}{" "}
+                        {money(line.unitPriceMinor)}{" "}
                         {formatPricePer(unitCode, unitLabel)}
                       </>
                     )}
@@ -307,7 +330,7 @@ export function CurrentOrder({
                       </button>
                     </div>
                     <div className="line-price">
-                      {formatMoney(line.unitPriceMinor * line.quantity)}
+                      {money(line.unitPriceMinor * line.quantity)}
                     </div>
                   </div>
                 </div>
@@ -333,7 +356,7 @@ export function CurrentOrder({
                 >
                   <Icon size={16} strokeWidth={2} />
                   {button.value === "discount" && discountMinor > 0
-                    ? `Discount ${formatMoney(discountMinor)}`
+                    ? `Discount ${money(discountMinor)}`
                     : button.label}
                 </button>
               );
@@ -344,12 +367,15 @@ export function CurrentOrder({
         <div className="customer-lookup">
           <div className="customer-search">
             <label className="sale-field">
-              <span>Customer</span>
+              <span>
+                {customerField?.label ?? "Customer"}
+                {customerField?.mode === "required" ? <em> *</em> : null}
+              </span>
               <input
                 value={customerSearch}
                 onChange={(event) => onCustomerSearch(event.target.value)}
                 placeholder="Name, phone or loyalty ID"
-                aria-label="Search customers"
+                aria-label={customerField?.label ?? "Search customers"}
               />
             </label>
             {!selectedCustomer && customerSearch.trim() ? (
@@ -375,12 +401,44 @@ export function CurrentOrder({
               </div>
             ) : null}
           </div>
+          {extraSaleFields.length > 0 ? (
+            <div className="sale-fields">
+              {extraSaleFields.map((field) => (
+                <label className="sale-field" key={field.key}>
+                  <span>
+                    {field.label}
+                    {field.mode === "required" ? <em> *</em> : null}
+                  </span>
+                  {field.key === "notes" ? (
+                    <textarea
+                      rows={2}
+                      value={saleDetails[field.key] ?? ""}
+                      onChange={(event) =>
+                        onSaleDetail(field.key, event.target.value)
+                      }
+                      placeholder={`Enter ${field.label.toLowerCase()}`}
+                    />
+                  ) : (
+                    <input
+                      value={saleDetails[field.key] ?? ""}
+                      onChange={(event) =>
+                        onSaleDetail(field.key, event.target.value)
+                      }
+                      inputMode={field.key === "phone" ? "tel" : "text"}
+                      autoComplete="off"
+                      placeholder={`Enter ${field.label.toLowerCase()}`}
+                    />
+                  )}
+                </label>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <div className="summary">
           <div className="row">
             <span>Subtotal</span>
-            <span>{formatMoney(totals.subtotalMinor)}</span>
+            <span>{money(totals.subtotalMinor)}</span>
           </div>
           <div className={`row ${totals.discountMinor > 0 ? "discount" : ""}`}>
             <span>
@@ -388,21 +446,21 @@ export function CurrentOrder({
             </span>
             <span>
               {totals.discountMinor > 0
-                ? `-${formatMoney(totals.discountMinor)}`
-                : formatMoney(0)}
+                ? `-${money(totals.discountMinor)}`
+                : money(0)}
             </span>
           </div>
           {rates.applyServiceCharge ? (
             <div className="row">
               <span>Service Charge ({rates.servicePercent}%)</span>
-              <span>{formatMoney(totals.serviceMinor)}</span>
+              <span>{money(totals.serviceMinor)}</span>
             </div>
           ) : null}
           {rates.includeVatBreakdown || !rates.pricesIncludeVat
             ? totals.vatSlices.map((slice) => (
                 <div className="row" key={slice.ratePercent}>
                   <span>VAT ({slice.ratePercent}%)</span>
-                  <span>{formatMoney(slice.taxMinor)}</span>
+                  <span>{money(slice.taxMinor)}</span>
                 </div>
               ))
             : null}
@@ -410,7 +468,7 @@ export function CurrentOrder({
 
         <div className="total-box">
           <span>Total</span>
-          <span>{formatMoney(totals.totalMinor)}</span>
+          <span>{money(totals.totalMinor)}</span>
         </div>
 
         <button

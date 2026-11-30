@@ -181,7 +181,7 @@ export function SalesPanel({
       >
         <SettingRow
           title="Display mode"
-          description="Split keeps products and cart together; full cart hides the grid; full items opens the cart from the sidebar; compact narrows it."
+          description="Choose how each till arranges the live catalogue and current order. Changes sync on the next heartbeat."
           control={
             <select
               className={fieldClass}
@@ -195,10 +195,13 @@ export function SalesPanel({
                 })
               }
             >
-              <option value="split">Split — products + cart</option>
-              <option value="full-cart">Full cart</option>
-              <option value="full-items">Full items — cart drawer</option>
-              <option value="compact">Compact cart</option>
+              <option value="split">Split — standard counter</option>
+              <option value="full-cart">Checkout board</option>
+              <option value="full-items">Product wall — basket drawer</option>
+              <option value="compact">Quick rail</option>
+              <option value="restro">Restaurant till — live table map</option>
+              <option value="kiosk">Self-order kiosk — touch catalogue</option>
+              <option value="drive-thru">Drive-thru — parked orders</option>
             </select>
           }
         />

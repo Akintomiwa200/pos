@@ -36,6 +36,9 @@ import { LoginScreen } from "./screens/login/LoginScreen";
 import { OpenShiftModal } from "./components/shift/OpenShiftModal";
 import { PinModal } from "./components/shift/PinModal";
 import { TillSetupScreen, type TillBlockReason } from "./screens/till/TillSetupScreen";
+import { RestroPOS } from "./components/restro/RestroPOS";
+import { KioskTill } from "./components/kiosk/KioskTill";
+import { DriveThruTill } from "./components/drivethru/DriveThruTill";
 import { createFloor, type FloorTable } from "./lib/tables";
 import { createRooms, type HotelRoom } from "./lib/rooms";
 import {
@@ -64,7 +67,9 @@ import {
   loyaltyPointsEarned,
   normalizeBarcode,
   normalizeDisplayMode,
+  patchStoreSettings,
   takeNextTicketId,
+  type TillDisplayMode,
 } from "./lib/store-settings";
 import { createHeldTicket, loadLocalHolds, nextParkName, pruneExpiredHolds, saveLocalHolds, type HeldTicket } from "./lib/holds";
 import { buildRefundSale } from "./lib/refunds";
@@ -2361,7 +2366,7 @@ export default function App() {
     screen === "paid"
       ? "New order"
       : screen === "payment"
-        ? `Charge ${formatMoney(totals.totalMinor)}`
+        ? `Charge ${formatMoney(totals.totalMinor, settings.currency)}`
         : screen === "split"
           ? "Charge each share"
           : "Continue";
@@ -2393,6 +2398,10 @@ export default function App() {
   const fullCartMode = displayMode === "full-cart" && registerScreen;
   const fullItemsMode = displayMode === "full-items" && registerScreen;
   const compactMode = displayMode === "compact" && registerScreen;
+  const restroMode = displayMode === "restro" && registerScreen;
+  const kioskMode = displayMode === "kiosk" && registerScreen;
+  const driveThruMode = displayMode === "drive-thru" && registerScreen;
+  const customMode = restroMode || kioskMode || driveThruMode;
   const cartOpen = fullItemsMode && cartDrawerOpen;
   const shellClass = fullscreen
     ? "shell shell-full"
@@ -2403,6 +2412,21 @@ export default function App() {
         : compactMode
           ? "shell shell-compact"
           : "shell";
+  const registerLayout = !registerScreen
+    ? "split"
+    : displayMode === "full-cart"
+      ? "checkout"
+      : displayMode === "full-items"
+        ? "drawer"
+        : displayMode === "compact"
+          ? "rail"
+          : "split";
+  const catalogLayout =
+    registerLayout === "drawer"
+      ? "wall"
+      : registerLayout === "rail"
+        ? "rail"
+        : "split";
   const activeHolds = settings.autoCancelExpiredHolds
     ? pruneExpiredHolds(holds)
     : holds;
@@ -2411,9 +2435,74 @@ export default function App() {
   ).length;
   const copy = gate ? GATE_COPY[gate] : null;
 
+  // Specialist tills share the same live state and actions as the standard
+  // register. They only change the arrangement of the same catalog and cart.
+  const customTillProps = {
+    cart,
+    catalog,
+    items,
+    combos,
+    staff: session,
+    settings,
+    displayMode,
+    onChangeDisplayMode: (mode: TillDisplayMode) =>
+      patchStoreSettings({ displayMode: mode }),
+    onAddItem: addItem,
+    onChangeQty: changeQty,
+    onSetQty: setQty,
+    onRemoveItem: (id: string) => {
+      const line = cart.find((c) => c.id === id);
+      if (line) changeQty(id, -line.quantity);
+    },
+    onAddCombo: addCombo,
+    category,
+    onCategory: setCategory,
+    branchId,
+    query,
+    onQuery: updateQuery,
+    onCommitQuery: commitQuery,
+    notice: lookupNotice,
+    discountMinor,
+    promotion,
+    onPrice: changePrice,
+    onRegisterAction: runRegisterAction,
+    saleDetails,
+    onSaleDetail: (key: string, value: string) =>
+      setSaleDetails((current) => ({ ...current, [key]: value })),
+    onContinue: continueAction,
+    continueLabel,
+    continueDisabled:
+      paying || shiftLocked || (empty && screen !== "paid") || screen === "split",
+    onMenuAction: onMenu,
+    tables: floor,
+    activeTableId,
+    onSelectTable: selectTable,
+    onOpenTable: openTable,
+    onWalkIn: walkIn,
+    holds: activeHolds,
+    onRecallHold: (hold: HeldTicket) => {
+      if (!empty && !window.confirm("Replace the current order with this saved order?")) return;
+      setCart(hold.lines);
+      setDiscountMinor(hold.discountMinor);
+      setHolds((current) => current.filter((row) => row.id !== hold.id));
+      setActiveTableId(null);
+      setActiveRoomId(null);
+      setActiveTicketId(null);
+      setReceipt(null);
+      setLoyaltyNumber(null);
+      setTender("cash");
+      if (settings.soundOnHoldRecall) beep();
+      setScreen("home");
+    },
+    tillName: tillLabel(activeTill),
+  };
+
   return (
-    <div className={shellClass}>
-      {!fullscreen && (
+    <div className={customMode ? "shell-custom-wrap" : shellClass}>
+      {restroMode && <RestroPOS {...customTillProps} />}
+      {kioskMode && <KioskTill {...customTillProps} />}
+      {driveThruMode && <DriveThruTill {...customTillProps} />}
+      {!customMode && !fullscreen && (
         <Sidebar
           product={product}
           parkCount={parkCount}
@@ -2461,7 +2550,7 @@ export default function App() {
           onLogout={() => requestGate("logout")}
         />
       )}
-      {!fullCartMode && (
+      {!customMode && !fullCartMode && (
       <main className={fullscreen ? "stage-full" : "stage"}>
         {(screen === "home" || screen === "items") && usesItemGrid(product) && (
           <ItemsScreen
@@ -2478,6 +2567,7 @@ export default function App() {
             onQuery={updateQuery}
             onCommitQuery={commitQuery}
             notice={lookupNotice}
+            layout={catalogLayout}
           />
         )}
         {screen === "home" && product === "restaurant" && (
@@ -2521,6 +2611,7 @@ export default function App() {
             onQuery={updateQuery}
             onCommitQuery={commitQuery}
             notice={lookupNotice}
+            layout={catalogLayout}
           />
         )}
         {screen === "payment" && (
@@ -2643,7 +2734,7 @@ export default function App() {
         )}
       </main>
       )}
-      {!fullscreen && cartOpen && (
+      {!customMode && !fullscreen && cartOpen && (
         <button
           type="button"
           className="cart-scrim"
@@ -2651,7 +2742,7 @@ export default function App() {
           onClick={() => setCartDrawerOpen(false)}
         />
       )}
-      {!fullscreen && fullItemsMode && !cartOpen && (
+      {!customMode && !fullscreen && fullItemsMode && !cartOpen && (
         <button
           type="button"
           className="cart-fab"
@@ -2662,8 +2753,14 @@ export default function App() {
           {cart.length > 0 && <span>{cart.length}</span>}
         </button>
       )}
-      {!fullscreen && (
-      <div className={cartOpen ? "right-col drawer-open" : "right-col"}>
+      {!customMode && !fullscreen && (
+      <div
+        className={cartOpen ? "right-col drawer-open" : "right-col"}
+        role={fullItemsMode ? "dialog" : undefined}
+        aria-label={fullItemsMode ? "Current order" : undefined}
+        aria-modal={cartOpen ? true : undefined}
+        aria-hidden={fullItemsMode && !cartOpen ? true : undefined}
+      >
         <ProfileMenu user={session} onAction={onMenu} />
         {fullCartMode && (
           <form
@@ -2706,7 +2803,7 @@ export default function App() {
                       ? "New ticket"
                       : "Walk-in"
           }
-lines={cart}
+          lines={cart}
             onQty={changeQty}
           onSetQty={setQty}
           onPrice={changePrice}
@@ -2728,6 +2825,7 @@ lines={cart}
             (empty && screen !== "paid") ||
             screen === "split"
           }
+          layout={registerLayout}
         />
       </div>
       )}

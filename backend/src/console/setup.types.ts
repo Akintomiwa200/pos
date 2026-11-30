@@ -181,7 +181,14 @@ export type HqOrgSettings = {
   requireManagerPin: boolean;
   allowDiscounts: boolean;
   allowHolds: boolean;
-  displayMode: "split" | "full-cart" | "full-items" | "compact";
+  displayMode:
+    | "split"
+    | "restro"
+    | "full-cart"
+    | "full-items"
+    | "compact"
+    | "kiosk"
+    | "drive-thru";
   maxDiscountPercent: number;
   allowPartialRefunds: boolean;
   restockOnRefund: boolean;

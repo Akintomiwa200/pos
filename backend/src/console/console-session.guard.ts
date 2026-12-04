@@ -26,9 +26,11 @@ export class ConsoleSessionGuard implements CanActivate {
     if (!token) throw new UnauthorizedException("Sign in to continue");
 
     // Till configuration sync uses its paired device session, never an HQ user
-    // credential. Keep this narrow to the two read-only sync endpoints.
+    // credential. Keep this narrow to the read-only sync endpoints and the one
+    // display-mode preference a register is allowed to publish.
     if ((method === "GET" && path === "setup") ||
-        (method === "GET" && path === "setup/settings/stream")) {
+        (method === "GET" && path === "setup/settings/stream") ||
+        (method === "POST" && path === "setup/settings/display-mode")) {
       try {
         await this.console.me(token);
       } catch {

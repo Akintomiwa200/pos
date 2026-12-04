@@ -464,6 +464,8 @@ export type HqSale = {
   tender: string;
   cashierName: string;
   totalMinor: number;
+  kind?: "sale" | "refund";
+  refundOf?: string | null;
   loyaltyNumber?: string | null;
   loyaltyPointsEarned?: number | null;
   tillKey?: string | null;

@@ -36,6 +36,7 @@ import { LoginScreen } from "./screens/login/LoginScreen";
 import { OpenShiftModal } from "./components/shift/OpenShiftModal";
 import { PinModal } from "./components/shift/PinModal";
 import { TillSetupScreen, type TillBlockReason } from "./screens/till/TillSetupScreen";
+import { DisplayModeMenu } from "./components/till/DisplayModeMenu";
 import { RestroPOS } from "./components/restro/RestroPOS";
 import { KioskTill } from "./components/kiosk/KioskTill";
 import { DriveThruTill } from "./components/drivethru/DriveThruTill";
@@ -67,9 +68,7 @@ import {
   loyaltyPointsEarned,
   normalizeBarcode,
   normalizeDisplayMode,
-  patchStoreSettings,
   takeNextTicketId,
-  type TillDisplayMode,
 } from "./lib/store-settings";
 import { createHeldTicket, loadLocalHolds, nextParkName, pruneExpiredHolds, saveLocalHolds, type HeldTicket } from "./lib/holds";
 import { buildRefundSale } from "./lib/refunds";
@@ -456,14 +455,15 @@ export default function App() {
     if (screen === "kds" && !kitchenDisplayAvailable) setScreen("home");
   }, [screen, kitchenDisplayAvailable]);
 
-  // The cart drawer only belongs to the full-items register layout.
+  // Full-items opens its live basket as soon as the register is shown, so the
+  // mode never looks like a catalogue with no working cart.
   useEffect(() => {
-    if (
-      displayMode !== "full-items" ||
-      (screen !== "home" && screen !== "items")
-    ) {
+    const register = screen === "home" || screen === "items";
+    if (displayMode !== "full-items" || !register) {
       setCartDrawerOpen(false);
+      return;
     }
+    setCartDrawerOpen(true);
   }, [displayMode, screen]);
 
   // A till that is inactive/unpaired (but not in the activation flow) must not
@@ -2414,19 +2414,19 @@ export default function App() {
           : "shell";
   const registerLayout = !registerScreen
     ? "split"
-    : displayMode === "full-cart"
-      ? "checkout"
-      : displayMode === "full-items"
-        ? "drawer"
-        : displayMode === "compact"
-          ? "rail"
-          : "split";
+    : displayMode === "full-items"
+      ? "drawer"
+      : displayMode === "compact"
+        ? "rail"
+        : "split";
   const catalogLayout =
     registerLayout === "drawer"
       ? "wall"
       : registerLayout === "rail"
         ? "rail"
         : "split";
+  const stageHasModePicker =
+    screen === "items" || (screen === "home" && usesItemGrid(product));
   const activeHolds = settings.autoCancelExpiredHolds
     ? pruneExpiredHolds(holds)
     : holds;
@@ -2444,16 +2444,9 @@ export default function App() {
     combos,
     staff: session,
     settings,
-    displayMode,
-    onChangeDisplayMode: (mode: TillDisplayMode) =>
-      patchStoreSettings({ displayMode: mode }),
     onAddItem: addItem,
     onChangeQty: changeQty,
     onSetQty: setQty,
-    onRemoveItem: (id: string) => {
-      const line = cart.find((c) => c.id === id);
-      if (line) changeQty(id, -line.quantity);
-    },
     onAddCombo: addCombo,
     category,
     onCategory: setCategory,
@@ -2550,7 +2543,7 @@ export default function App() {
           onLogout={() => requestGate("logout")}
         />
       )}
-      {!customMode && !fullCartMode && (
+      {!customMode && (
       <main className={fullscreen ? "stage-full" : "stage"}>
         {(screen === "home" || screen === "items") && usesItemGrid(product) && (
           <ItemsScreen
@@ -2761,7 +2754,14 @@ export default function App() {
         aria-modal={cartOpen ? true : undefined}
         aria-hidden={fullItemsMode && !cartOpen ? true : undefined}
       >
-        <ProfileMenu user={session} onAction={onMenu} />
+        {!stageHasModePicker ? (
+          <div className="right-col-tools">
+            <DisplayModeMenu />
+            <ProfileMenu user={session} onAction={onMenu} />
+          </div>
+        ) : (
+          <ProfileMenu user={session} onAction={onMenu} />
+        )}
         {fullCartMode && (
           <form
             className="cart-search"

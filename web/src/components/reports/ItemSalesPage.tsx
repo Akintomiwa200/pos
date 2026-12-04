@@ -211,7 +211,7 @@ function ItemCard({ item }: { item: ItemSalesRow }) {
       <div className="relative aspect-[4/3] bg-pos-surface-muted">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={productImageSrc(item.id, item.image)}
+          src={productImageSrc(item.id, item.image) || undefined}
           alt=""
           className="h-full w-full object-cover"
         />

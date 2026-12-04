@@ -87,6 +87,28 @@ export function listMovements(itemId?: string): Promise<StockMovement[]> {
   return api<StockMovement[]>(`/api/inventory/movements${itemId ? `?itemId=${encodeURIComponent(itemId)}` : ""}`);
 }
 
+/* ---------------- Catalog history ---------------- */
+
+export type CatalogFieldChange = {
+  field: string;
+  from?: string | number | boolean | Record<string, number> | null;
+  to?: string | number | boolean | Record<string, number> | null;
+};
+
+export type CatalogChange = {
+  id: string;
+  at: string;
+  itemId: string;
+  itemName: string;
+  action: "created" | "updated" | "deleted";
+  changes: CatalogFieldChange[];
+};
+
+/** Price, cost, status and detail edits recorded for one product. */
+export function listItemChanges(itemId: string): Promise<CatalogChange[]> {
+  return api<CatalogChange[]>(`/api/catalog/items/${encodeURIComponent(itemId)}/history`);
+}
+
 export type MovementInput = {
   type: "transfer" | "adjustment" | "count";
   itemId: string;

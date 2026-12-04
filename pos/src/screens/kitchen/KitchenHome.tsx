@@ -85,7 +85,7 @@ export function KitchenHome({ tickets, activeTicketId, onSelect, onNew }: Props)
                         <strong>{ticket.orderNo}</strong>
                         <small>{ticket.guestName || channelLabel(ticket.channel)}</small>
                         {categories.length ? <small>{categories.join(", ")}</small> : null}
-                        <em>{formatMoney(ticketTotal(ticket))}</em>
+                        <em>{formatMoney(ticketTotal(ticket), settings.currency)}</em>
                       </button>
                     );
                   })

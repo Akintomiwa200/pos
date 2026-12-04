@@ -16,11 +16,21 @@ import {
   Trash2,
   TrendingUp,
   Wallet,
+  X,
 } from "lucide-react";
 import { branchPricesFromDraft, marginPercent, nairaInputFromMinor, parseNairaInput, resolveSellPriceMinor } from "@/lib/catalog";
 import { deleteCatalogItem, listSales, type HqCatalogItem, type HqSale } from "@/lib/hq-api";
 import { setProductsActive } from "@/lib/catalog-bulk";
-import { listMovements, naira, prettyDay, type StockMovement } from "@/lib/hq-ops";
+import {
+  listDocs,
+  listItemChanges,
+  listMovements,
+  naira,
+  prettyDay,
+  type CatalogChange,
+  type StockMovement,
+  type TradeDoc,
+} from "@/lib/hq-ops";
 import { productImageFor, productImageSrc } from "@/lib/product-image";
 import { importCatalogRows } from "@/lib/hq-setup";
 import { useBranches } from "@/lib/use-branches";
@@ -100,6 +110,103 @@ function Stat({
   );
 }
 
+const FIELD_LABELS: Record<string, string> = {
+  name: "Name",
+  category: "Category",
+  subcategory: "Subcategory",
+  sku: "SKU",
+  barcode: "Barcode",
+  brand: "Brand",
+  productCode: "Product code",
+  trackBatches: "Batch tracking",
+  batchNumber: "Batch number",
+  costMinor: "Cost price",
+  priceMinor: "Selling price",
+  branchPrices: "Branch prices",
+  reorderLevel: "Reorder level",
+  unit: "Unit",
+  unitLabel: "Unit label",
+  packSize: "Pieces per unit",
+  description: "Description",
+  active: "Status",
+  image: "Image",
+  expiresAt: "Expiry",
+  taxPercent: "Tax",
+  onHand: "Stock on hand",
+  status: "Status",
+};
+
+const MONEY_FIELDS = new Set(["priceMinor", "costMinor"]);
+
+function fieldValue(field: string, value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (MONEY_FIELDS.has(field)) return naira(Number(value) || 0);
+  if (field === "active") return value ? "Active" : "Archived";
+  if (field === "branchPrices") return "Updated";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "object") return "Updated";
+  return String(value);
+}
+
+type ActivityKind =
+  | "sale"
+  | "refund"
+  | "purchase"
+  | "received"
+  | "transfer"
+  | "adjustment"
+  | "count"
+  | "price"
+  | "cost"
+  | "status"
+  | "created"
+  | "deleted"
+  | "details";
+
+type ActivityEvent = {
+  id: string;
+  at: string;
+  kind: ActivityKind;
+  label: string;
+  quantity?: number;
+  detail: string;
+  by?: string;
+};
+
+const ACTIVITY_TONE: Record<ActivityKind, string> = {
+  sale: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+  refund: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  purchase: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+  received: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  transfer: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+  adjustment: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  count: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
+  price: "bg-pink-500/10 text-pink-600 dark:text-pink-400",
+  cost: "bg-orange-500/10 text-orange-600 dark:text-orange-400",
+  status: "bg-slate-500/10 text-slate-600 dark:text-slate-300",
+  created: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  deleted: "bg-red-500/10 text-red-600 dark:text-red-400",
+  details: "bg-slate-500/10 text-slate-600 dark:text-slate-300",
+};
+
+function changeKind(fields: string[]): { kind: ActivityKind; label: string } {
+  if (fields.includes("priceMinor")) return { kind: "price", label: "Price change" };
+  if (fields.includes("costMinor")) return { kind: "cost", label: "Cost change" };
+  if (fields.includes("active")) return { kind: "status", label: "Status change" };
+  if (fields.includes("onHand")) return { kind: "adjustment", label: "Stock change" };
+  return { kind: "details", label: "Details updated" };
+}
+
+const ACTIVITY_GROUPS: Array<{ id: string; label: string; kinds?: ActivityKind[] }> = [
+  { id: "all", label: "All activity" },
+  { id: "sales", label: "Sales", kinds: ["sale"] },
+  { id: "refunds", label: "Refunds", kinds: ["refund"] },
+  { id: "purchases", label: "Purchases & receipts", kinds: ["purchase", "received"] },
+  { id: "stock", label: "Stock movements", kinds: ["transfer", "adjustment", "count"] },
+  { id: "pricing", label: "Price & cost", kinds: ["price", "cost"] },
+  { id: "changes", label: "Status & details", kinds: ["status", "details", "created", "deleted"] },
+];
+
 function toDraft(item: HqCatalogItem): ItemDraft {
   return {
     id: item.id,
@@ -148,6 +255,12 @@ export function ProductDetailsPage({ id }: { id: string }) {
   const [ready, setReady] = useState(false);
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [sales, setSales] = useState<HqSale[]>([]);
+  const [changes, setChanges] = useState<CatalogChange[]>([]);
+  const [purchaseDocs, setPurchaseDocs] = useState<TradeDoc[]>([]);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [activityFilter, setActivityFilter] = useState("all");
+  const [activityFrom, setActivityFrom] = useState("");
+  const [activityTo, setActivityTo] = useState("");
 
   const optionsReady = catsReady && subsReady && unitReady && brandReady;
 
@@ -161,13 +274,156 @@ export function ProductDetailsPage({ id }: { id: string }) {
     [items, item?.baseId],
   );
 
-  const itemMoves = useMemo(
-    () =>
-      movements
-        .filter((move) => move.itemId === id)
-        .sort((a, b) => b.at.localeCompare(a.at)),
-    [movements, id],
-  );
+  const activity = useMemo<ActivityEvent[]>(() => {
+    const name = item?.name ?? "";
+    const rows: ActivityEvent[] = [];
+
+    for (const change of changes) {
+      if (change.itemId !== id) continue;
+      if (change.action === "created") {
+        rows.push({
+          id: change.id,
+          at: change.at,
+          kind: "created",
+          label: "Created",
+          detail: `Added to the catalogue${
+            item ? ` at ${naira(item.priceMinor)}` : ""
+          }`,
+          by: "HQ console",
+        });
+        continue;
+      }
+      if (change.action === "deleted") {
+        rows.push({
+          id: change.id,
+          at: change.at,
+          kind: "deleted",
+          label: "Deleted",
+          detail: "Removed from the catalogue",
+          by: "HQ console",
+        });
+        continue;
+      }
+      const fields = change.changes.map((row) => row.field);
+      const meta = changeKind(fields);
+      rows.push({
+        id: change.id,
+        at: change.at,
+        kind: meta.kind,
+        label: meta.label,
+        detail: change.changes
+          .map(
+            (row) =>
+              `${FIELD_LABELS[row.field] ?? row.field} ${fieldValue(
+                row.field,
+                row.from,
+              )} → ${fieldValue(row.field, row.to)}`,
+          )
+          .join(" · "),
+        by: "HQ console",
+      });
+    }
+
+    for (const sale of sales) {
+      for (const line of sale.lines ?? []) {
+        const matches = line.itemId
+          ? line.itemId === id
+          : Boolean(name) && line.name === name;
+        if (!matches) continue;
+        const refund = sale.kind === "refund";
+        rows.push({
+          id: `${sale.ticketId}-${line.id ?? line.name}`,
+          at: sale.paidAt,
+          kind: refund ? "refund" : "sale",
+          label: refund ? "Refund" : "Sale",
+          quantity: refund ? line.quantity : -line.quantity,
+          detail: `${line.quantity} × ${naira(line.unitPriceMinor)} · ${sale.ticketId}${
+            sale.tender ? ` · ${sale.tender}` : ""
+          }`,
+          by: sale.cashierName,
+        });
+      }
+    }
+
+    for (const doc of purchaseDocs) {
+      for (const line of doc.lines ?? []) {
+        if (line.itemId !== id) continue;
+        const receivedQty = Math.max(0, line.receivedQty ?? 0);
+        if (receivedQty > 0) {
+          rows.push({
+            id: `${doc.id}-received`,
+            at: doc.receivedAt ?? doc.at,
+            kind: "received",
+            label: "Goods received",
+            quantity: receivedQty,
+            detail: `${doc.number || doc.id} · ${doc.party || "Supplier"} · ${naira(
+              line.unitPriceMinor,
+            )} each`,
+            by: doc.approvedBy || doc.createdBy,
+          });
+        }
+        const remaining = Math.max(0, line.quantity - receivedQty);
+        const orderedQty = receivedQty > 0 ? remaining : line.quantity;
+        if (orderedQty > 0) {
+          rows.push({
+            id: `${doc.id}-ordered`,
+            at: doc.at,
+            kind: "purchase",
+            label: "Purchase order",
+            quantity: orderedQty,
+            detail: `${doc.number || doc.id} · ${doc.party || "Supplier"} · ${doc.status.replace(
+              /_/g,
+              " ",
+            )}`,
+            by: doc.createdBy,
+          });
+        }
+      }
+    }
+
+    for (const move of movements) {
+      if (move.itemId !== id) continue;
+      rows.push({
+        id: move.id,
+        at: move.at,
+        kind: move.type,
+        label:
+          move.type === "transfer"
+            ? "Transfer"
+            : move.type === "adjustment"
+              ? "Adjustment"
+              : "Stock count",
+        quantity: move.quantity,
+        detail:
+          move.type === "transfer"
+            ? `${move.from || "—"} → ${move.to || "—"}`
+            : move.reason ||
+              (typeof move.countedOnHand === "number"
+                ? `Counted ${move.countedOnHand}`
+                : move.runId || "—"),
+        by: move.staff,
+      });
+    }
+
+    return rows.sort((a, b) => b.at.localeCompare(a.at));
+  }, [changes, movements, sales, purchaseDocs, id, item]);
+
+  const filteredActivity = useMemo(() => {
+    const group = ACTIVITY_GROUPS.find((row) => row.id === activityFilter);
+    const from = activityFrom ? new Date(`${activityFrom}T00:00:00`).getTime() : null;
+    const to = activityTo ? new Date(`${activityTo}T23:59:59.999`).getTime() : null;
+    return activity
+      .filter((event) => {
+        if (group?.kinds && !group.kinds.includes(event.kind)) return false;
+        const at = new Date(event.at).getTime();
+        if (from !== null && at < from) return false;
+        if (to !== null && at > to) return false;
+        return true;
+      })
+      .slice(0, 100);
+  }, [activity, activityFilter, activityFrom, activityTo]);
+
+  const activityFiltered = activityFilter !== "all" || Boolean(activityFrom) || Boolean(activityTo);
 
   const salesByItem = useMemo(() => {
     if (!sales.length) return null;
@@ -213,7 +469,14 @@ export function ProductDetailsPage({ id }: { id: string }) {
     listSales()
       .then(setSales)
       .catch(() => setSales([]));
-  }, [id]);
+    listItemChanges(id)
+      .then(setChanges)
+      .catch(() => setChanges([]));
+    void Promise.all([
+      listDocs("purchase-order").catch(() => [] as TradeDoc[]),
+      listDocs("purchase-invoice").catch(() => [] as TradeDoc[]),
+    ]).then(([orders, invoices]) => setPurchaseDocs([...orders, ...invoices]));
+  }, [id, refreshKey]);
 
   useEffect(() => {
     if (!editOpen) return;
@@ -290,6 +553,7 @@ export function ProductDetailsPage({ id }: { id: string }) {
       }
 
       setEditOpen(false);
+      setRefreshKey((key) => key + 1);
       toast.success("Product updated.");
     } catch (err) {
       toast.error(err, "Could not save this product.");
@@ -304,6 +568,7 @@ export function ProductDetailsPage({ id }: { id: string }) {
     setBusy(true);
     try {
       await setProductsActive([{ id: item.id, name: item.name }], archived);
+      setRefreshKey((key) => key + 1);
       toast.success(archived ? "Product restored." : "Product archived.");
     } catch (err) {
       toast.error(err, "Could not update this product.");
@@ -347,7 +612,7 @@ export function ProductDetailsPage({ id }: { id: string }) {
         <div className="flex min-w-0 items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={productImageFor(item, baseItem)}
+            src={productImageFor(item, baseItem) || undefined}
             alt=""
             className="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-pos-md"
           />
@@ -545,65 +810,132 @@ export function ProductDetailsPage({ id }: { id: string }) {
       </section>
 
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <History size={15} className="text-pos-ink-faint" />
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-pos-ink-faint">
-              Stock movements
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <History size={15} className="text-pos-ink-faint" />
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-pos-ink-faint">
+                Item activity
+              </p>
+            </div>
+            <p className="mt-1 text-[12px] text-pos-ink-faint">
+              Price, cost, purchase, sale and stock changes.
             </p>
           </div>
           <Link
             href="/reports/stock/movement"
             className="text-[12px] font-medium text-pos-primary transition hover:underline"
           >
-            View all movements
+            View stock movements
           </Link>
         </div>
         <div className="overflow-hidden rounded-[20px] bg-pos-surface shadow-pos-sm">
+          <div className="flex items-center gap-2 overflow-x-auto border-b border-pos-border/50 px-4 py-2.5">
+            <select
+              aria-label="Activity type"
+              className="h-9 shrink-0 cursor-pointer rounded-lg border border-pos-border/70 bg-transparent px-2.5 text-[13px] font-medium text-pos-ink outline-none transition hover:bg-pos-surface-muted/60 focus:border-pos-primary/40"
+              value={activityFilter}
+              onChange={(event) => setActivityFilter(event.target.value)}
+            >
+              {ACTIVITY_GROUPS.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.label}
+                </option>
+              ))}
+            </select>
+            <div className="flex h-9 shrink-0 items-center rounded-lg border border-pos-border/70">
+              <input
+                aria-label="From date"
+                type="date"
+                className="h-full w-[8.5rem] bg-transparent px-2.5 text-[13px] text-pos-ink outline-none [color-scheme:light] dark:[color-scheme:dark]"
+                value={activityFrom}
+                max={activityTo || undefined}
+                onChange={(event) => setActivityFrom(event.target.value)}
+              />
+              <span className="text-[12px] text-pos-ink-faint">–</span>
+              <input
+                aria-label="To date"
+                type="date"
+                className="h-full w-[8.5rem] bg-transparent px-2.5 text-[13px] text-pos-ink outline-none [color-scheme:light] dark:[color-scheme:dark]"
+                value={activityTo}
+                min={activityFrom || undefined}
+                onChange={(event) => setActivityTo(event.target.value)}
+              />
+            </div>
+            {activityFiltered ? (
+              <button
+                type="button"
+                title="Clear filters"
+                aria-label="Clear filters"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-pos-ink-faint transition hover:bg-pos-surface-muted hover:text-pos-ink"
+                onClick={() => {
+                  setActivityFilter("all");
+                  setActivityFrom("");
+                  setActivityTo("");
+                }}
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+            <span className="ml-auto shrink-0 pl-2 text-[11px] font-medium uppercase tracking-wide text-pos-ink-faint">
+              {filteredActivity.length} event{filteredActivity.length === 1 ? "" : "s"}
+            </span>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-pos-border/60 text-left text-[11px] uppercase tracking-wide text-pos-ink-faint">
                   <th className="px-4 py-3 font-semibold">When</th>
-                  <th className="px-4 py-3 font-semibold">Type</th>
+                  <th className="px-4 py-3 font-semibold">Activity</th>
                   <th className="px-4 py-3 font-semibold">Qty</th>
                   <th className="px-4 py-3 font-semibold">Detail</th>
                   <th className="px-4 py-3 font-semibold">By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-pos-border/45">
-                {itemMoves.length === 0 ? (
+                {filteredActivity.length === 0 ? (
                   <tr>
                     <td
                       colSpan={5}
                       className="px-4 py-10 text-center text-sm text-pos-ink-faint"
                     >
-                      No stock movements recorded for this product yet.
+                      {activityFiltered
+                        ? "No activity matches these filters."
+                        : "No activity recorded for this product yet."}
                     </td>
                   </tr>
                 ) : (
-                  itemMoves.slice(0, 25).map((move) => (
-                    <tr key={move.id} className="transition hover:bg-pos-surface-muted/50">
+                  filteredActivity.map((event) => (
+                    <tr key={event.id} className="transition hover:bg-pos-surface-muted/50">
                       <td className="whitespace-nowrap px-4 py-3 text-pos-ink-muted">
-                        {prettyDay(move.at.slice(0, 10))} · {timeOf(move.at)}
+                        {prettyDay(event.at.slice(0, 10))} · {timeOf(event.at)}
                       </td>
-                      <td className="px-4 py-3 capitalize text-pos-ink-muted">{move.type}</td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${ACTIVITY_TONE[event.kind]}`}
+                        >
+                          {event.label}
+                        </span>
+                      </td>
                       <td
                         className={`px-4 py-3 font-semibold tabular-nums ${
-                          move.quantity < 0 ? "text-pos-danger" : "text-pos-success"
+                          event.quantity === undefined
+                            ? "text-pos-ink-faint"
+                            : event.quantity < 0
+                              ? "text-pos-danger"
+                              : "text-pos-success"
                         }`}
                       >
-                        {formatMovementQty(move.quantity, item.unit, item.unitLabel)}
+                        {event.quantity === undefined
+                          ? "—"
+                          : formatMovementQty(event.quantity, item.unit, item.unitLabel)}
                       </td>
-                      <td className="px-4 py-3 text-pos-ink-muted">
-                        {move.type === "transfer"
-                          ? `${move.from || "—"} → ${move.to || "—"}`
-                          : move.reason ||
-                            (typeof move.countedOnHand === "number"
-                              ? `Counted ${move.countedOnHand}`
-                              : "—")}
+                      <td className="max-w-[360px] px-4 py-3 text-pos-ink-muted">
+                        <span className="line-clamp-2" title={event.detail}>
+                          {event.detail || "—"}
+                        </span>
                       </td>
-                      <td className="px-4 py-3 text-pos-ink-muted">{move.staff || "—"}</td>
+                      <td className="px-4 py-3 text-pos-ink-muted">{event.by || "—"}</td>
                     </tr>
                   ))
                 )}

@@ -68,7 +68,7 @@ export function SplitPaymentScreen({
         }}
       >
         <span>
-          Total to split <strong>{formatMoney(totalMinor)}</strong>
+          Total to split <strong>{formatMoney(totalMinor, settings.currency)}</strong>
         </span>
         <span
           className={remainingMinor === 0 ? "" : "pin-error"}
@@ -76,7 +76,7 @@ export function SplitPaymentScreen({
         >
           {remainingMinor === 0
             ? "Fully allocated"
-            : `${remainingMinor > 0 ? "Remaining" : "Over by"} ${formatMoney(Math.abs(remainingMinor))}`}
+            : `${remainingMinor > 0 ? "Remaining" : "Over by"} ${formatMoney(Math.abs(remainingMinor), settings.currency)}`}
         </span>
       </div>
       {parts.map((part, index) => (
@@ -100,14 +100,14 @@ export function SplitPaymentScreen({
             </select>
           </label>
           <label>
-            <div className="price">Amount (₦)</div>
+            <div className="price">Amount ({settings.currency})</div>
             <input
               type="number"
               min={0}
               step="0.01"
               value={Number((part.amountMinor / 100).toFixed(2))}
               disabled={part.paid}
-              aria-label={`Amount for payment ${index + 1} in naira`}
+              aria-label={`Amount for payment ${index + 1}`}
               onChange={(event) => {
                 const naira = Number(event.target.value);
                 onAmount(

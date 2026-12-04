@@ -22,6 +22,12 @@ export class CatalogController {
     return this.catalog.list();
   }
 
+  /** Price, cost, status and detail edits for one product. */
+  @Get("items/:id/history")
+  history(@Param("id") id: string) {
+    return this.catalog.history(id);
+  }
+
   @Get("lookup")
   lookup(@Query("q") q = "") {
     return { item: this.catalog.lookup(q) };

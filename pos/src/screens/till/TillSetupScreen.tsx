@@ -932,7 +932,7 @@ export function TillSetupScreen({ reason, message, till, onActivated }: Props) {
               </div>
               <div className="till-meta-cell">
                 <span className="till-meta-kicker">Licence Period</span>
-                <strong className="till-meta-val text-emerald-600 font-semibold">Valid until {expiryDate}</strong>
+                <strong className="till-meta-val is-valid">Valid until {expiryDate}</strong>
               </div>
             </div>
 

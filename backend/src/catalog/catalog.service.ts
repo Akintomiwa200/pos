@@ -1,7 +1,14 @@
 import { Injectable, NotFoundException, OnModuleInit } from "@nestjs/common";
 import { Observable, Subject } from "rxjs";
 import { type CatalogItem } from "./catalog.seed";
-import { loadCatalogFile, saveCatalogFile } from "./catalog.store";
+import {
+  loadCatalogFile,
+  loadCatalogHistory,
+  saveCatalogFile,
+  saveCatalogHistory,
+  type CatalogChange,
+  type CatalogFieldChange,
+} from "./catalog.store";
 import {
   generateBarcode,
   generateSku,
@@ -19,6 +26,43 @@ export type CatalogEvent =
   | { type: "removed"; id: string };
 
 const now = () => new Date().toISOString();
+
+/**
+ * Product fields worth keeping in the item history. On-hand stock is excluded:
+ * sales, counts, transfers and adjustments already have their own ledger, so
+ * recording every deducted unit here would duplicate that activity.
+ */
+const HISTORY_FIELDS: Array<keyof CatalogItem> = [
+  "name",
+  "category",
+  "subcategory",
+  "sku",
+  "barcode",
+  "brand",
+  "productCode",
+  "trackBatches",
+  "batchNumber",
+  "costMinor",
+  "priceMinor",
+  "branchPrices",
+  "reorderLevel",
+  "unit",
+  "unitLabel",
+  "packSize",
+  "description",
+  "active",
+  "image",
+  "expiresAt",
+  "taxPercent",
+];
+
+function sameValue(a: unknown, b: unknown) {
+  if (a === b) return true;
+  if (typeof a === "object" || typeof b === "object") {
+    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  }
+  return false;
+}
 
 export type CatalogRow = {
   id?: string;
@@ -72,6 +116,8 @@ export type CatalogPatch = {
 @Injectable()
 export class CatalogService implements OnModuleInit {
   private items: CatalogItem[] = [];
+  private changes: CatalogChange[] = [];
+  private historyWrite: Promise<unknown> = Promise.resolve();
   private readonly events = new Subject<CatalogEvent>();
 
   constructor(private readonly cloudinary: CloudinaryService) {}
@@ -82,6 +128,68 @@ export class CatalogService implements OnModuleInit {
       this.items = stored.map((item) => this.normalizeLoaded(item));
       void this.persist();
     }
+    this.changes = (await loadCatalogHistory()) ?? [];
+  }
+
+  /** Differences that deserve an entry in the product history. */
+  private diffItem(
+    before: CatalogItem | null,
+    after: CatalogItem,
+    includeOnHand = false,
+  ): CatalogFieldChange[] {
+    if (!before) {
+      return [
+        { field: "priceMinor", to: after.priceMinor },
+        { field: "costMinor", to: after.costMinor },
+        { field: "onHand", to: after.onHand },
+      ];
+    }
+    const rows: CatalogFieldChange[] = [];
+    for (const field of HISTORY_FIELDS) {
+      const from = before[field];
+      const to = after[field];
+      if (!sameValue(from, to)) {
+        rows.push({
+          field,
+          from: (from ?? null) as CatalogFieldChange["from"],
+          to: (to ?? null) as CatalogFieldChange["to"],
+        });
+      }
+    }
+    if (includeOnHand && before.onHand !== after.onHand) {
+      rows.push({ field: "onHand", from: before.onHand, to: after.onHand });
+    }
+    return rows;
+  }
+
+  private recordChange(
+    item: Pick<CatalogItem, "id" | "name">,
+    action: CatalogChange["action"],
+    changes: CatalogFieldChange[],
+  ) {
+    if (!changes.length) return;
+    this.changes.unshift({
+      id: `chg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      at: now(),
+      itemId: item.id,
+      itemName: item.name,
+      action,
+      changes,
+    });
+    this.changes = this.changes.slice(0, 4000);
+    const snapshot = [...this.changes];
+    this.historyWrite = this.historyWrite
+      .then(() => saveCatalogHistory(snapshot))
+      .catch(() => undefined);
+  }
+
+  /** Product edit history, newest first. Powers the product activity feed. */
+  history(itemId?: string) {
+    const id = itemId?.trim();
+    return (id ? this.changes.filter((row) => row.itemId === id) : this.changes).slice(
+      0,
+      200,
+    );
   }
 
   private normalizeLoaded(raw: Partial<CatalogItem> & { id?: string; name?: string }) {
@@ -213,6 +321,7 @@ export class CatalogService implements OnModuleInit {
       updatedAt: now(),
     });
     this.items[index] = next;
+    this.recordChange(next, "updated", this.diffItem(current, next));
     void this.persist();
     this.events.next({ type: "updated", item: next });
     return next;
@@ -222,6 +331,10 @@ export class CatalogService implements OnModuleInit {
     const index = this.items.findIndex((item) => item.id === id);
     if (index === -1) return null;
     const [removed] = this.items.splice(index, 1);
+    if (!removed) return null;
+    this.recordChange(removed, "deleted", [
+      { field: "status", from: removed.active === false ? "archived" : "active", to: "deleted" },
+    ]);
     void this.persist();
     this.events.next({ type: "removed", id: removed.id });
     return removed;
@@ -372,9 +485,11 @@ export class CatalogService implements OnModuleInit {
 
       if (existing) {
         this.items = this.items.map((item) => (item.id === existing.id ? next : item));
+        this.recordChange(next, "updated", this.diffItem(existing, next, true));
         updated += 1;
       } else {
         this.items.push(next);
+        this.recordChange(next, "created", this.diffItem(null, next));
         created += 1;
       }
       this.events.next({ type: "updated", item: next });

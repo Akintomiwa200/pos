@@ -42,7 +42,7 @@ const FALLBACK_METHODS: RegisterTender[] = [
   {
     id: "cash",
     label: "Cash",
-    hint: "Count naira notes and coins on the till, then confirm.",
+    hint: "Count cash notes and coins on the till, then confirm.",
     color: "#16A34A",
     active: true,
     requiresReference: false,
@@ -74,7 +74,7 @@ const FALLBACK_METHODS: RegisterTender[] = [
   {
     id: "wallet",
     label: "Wallet",
-    hint: "OPay, PalmPay, Kuda, or another naira wallet. Confirm credit.",
+    hint: "OPay, PalmPay, Kuda, or another mobile wallet. Confirm credit.",
     color: "#DB2777",
     active: true,
     requiresReference: false,
@@ -161,7 +161,7 @@ export function PaymentMethodsScreen({
         </div>
         <div className="pay-amount">
           <span>Amount due</span>
-          <strong>{formatMoney(amountMinor)}</strong>
+          <strong>{formatMoney(amountMinor, settings.currency)}</strong>
         </div>
       </div>
       {settings.payTransfer && settings.payAccountNumber ? (

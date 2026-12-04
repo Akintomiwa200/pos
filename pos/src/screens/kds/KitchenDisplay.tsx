@@ -106,7 +106,7 @@ export function KitchenDisplay({ tickets, onAdvance, onClearDispatched }: Props)
                         })}
                       </ul>
                       <span className="kds-meta">
-                        {minutesSince(ticket.openedAt)} min · {formatMoney(ticketTotal(ticket))}
+                        {minutesSince(ticket.openedAt)} min · {formatMoney(ticketTotal(ticket), settings.currency)}
                       </span>
                     </>
                   );

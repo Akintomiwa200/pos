@@ -6,6 +6,10 @@ import {
   type StockMode,
   type StoreSettings,
 } from "../../lib/store-settings";
+import {
+  DISPLAY_MODE_OPTIONS,
+  publishDisplayMode,
+} from "../../lib/display-modes";
 import { formatReceiptText, printReceipt, type SaleReceipt } from "../../lib/receipt";
 import {
   applyHqOrg,
@@ -377,8 +381,9 @@ export function LoyaltySettings() {
                   : "card or phone"
             }, min ${settings.loyaltyMinDigits} digits).`
           : "Loyalty prompt is off — payment goes straight through."}{" "}
-        (1 point per ₦{settings.loyaltyEarnNaira}). Redeem value {formatMoney(settings.loyaltyRedeemMinor)}{" "}
-        per point. Redemption uses the HQ programme value.
+        (1 point per {formatMoney(settings.loyaltyEarnNaira * 100, settings.currency)}). Redeem value{" "}
+        {formatMoney(settings.loyaltyRedeemMinor, settings.currency)} per point. Redemption uses
+        the HQ programme value.
       </LiveNote>
       <SetCard title="Prompt">
         <SetRow label="Ask for a loyalty card or phone at payment?">
@@ -419,8 +424,8 @@ export function LoyaltySettings() {
       </SetCard>
       <SetCard title="Points">
         <SetRow
-          label="Naira spent per 1 point"
-          hint="₦100 means a ₦3,500 ticket earns 35 points"
+          label="Amount spent per 1 point"
+          hint={`${formatMoney(10000, settings.currency)} means a ${formatMoney(350000, settings.currency)} ticket earns 35 points`}
         >
           <NumField
             value={settings.loyaltyEarnNaira}
@@ -625,7 +630,7 @@ export function ReceiptSettings() {
           These come from web Settings → Receipts and update on this till automatically. Change
           them in HQ, not here.
         </p>
-        <div className="grid gap-x-6 sm:grid-cols-2">
+        <div className="settings-kv-grid">
           {[
             ["Brand colour", settings.receiptBrandColor || "—"],
             ["Barcode value", settings.receiptBarcodeValue || "—"],
@@ -1046,18 +1051,15 @@ export function SalesSettings() {
         >
           <SelectField
             value={settings.displayMode}
-            onChange={(displayMode) =>
-              patch({ displayMode: displayMode as StoreSettings["displayMode"] })
-            }
-            options={[
-              { value: "split", label: "Split — standard counter" },
-              { value: "full-cart", label: "Checkout board" },
-              { value: "full-items", label: "Product wall — basket drawer" },
-              { value: "compact", label: "Quick rail" },
-              { value: "restro", label: "Restaurant till — live table map" },
-              { value: "kiosk", label: "Self-order kiosk — touch catalogue" },
-              { value: "drive-thru", label: "Drive-thru — parked orders" },
-            ]}
+            onChange={(displayMode) => {
+              const next = displayMode as StoreSettings["displayMode"];
+              patch({ displayMode: next });
+              publishDisplayMode(next);
+            }}
+            options={DISPLAY_MODE_OPTIONS.map((option) => ({
+              value: option.value,
+              label: option.name,
+            }))}
           />
         </SetRow>
       </SetCard>

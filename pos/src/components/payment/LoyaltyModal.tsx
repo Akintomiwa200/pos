@@ -50,8 +50,9 @@ export function LoyaltyModal({ onApply, onSkip, busy = false, onCancel }: Props)
             : settings.loyaltyPrompt === "card"
               ? "Enter the loyalty card number before payment is completed."
               : "If this customer has a loyalty card or registered phone number, enter it before the payment is completed."}{" "}
-          Spend ₦{settings.loyaltyEarnNaira} to earn 1 point. Each point is worth ₦
-          {(settings.loyaltyRedeemMinor / 100).toFixed(2)} at checkout.
+          Spend {formatMoney(settings.loyaltyEarnNaira * 100, settings.currency)} to earn 1
+          point. Each point is worth{" "}
+          {formatMoney(settings.loyaltyRedeemMinor, settings.currency)} at checkout.
         </p>
         <label className="loyalty-field">
           {prompt}

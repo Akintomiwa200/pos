@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { formatMoney } from "../../lib/types";
+import { useStoreSettings } from "../../lib/use-store-settings";
 import {
   ROOM_STATUS,
   roomTotal,
@@ -35,6 +36,7 @@ export function RoomsScreen({
   const [seat, setSeat] = useState<HotelRoom | null>(null);
   const [guests, setGuests] = useState(1);
   const [guestName, setGuestName] = useState("");
+  const { currency } = useStoreSettings();
 
   const floors = Array.from(new Set(rooms.map((room) => room.floor)));
   const visible = rooms.filter((room) => filter === "all" || room.status === filter);
@@ -108,7 +110,7 @@ export function RoomsScreen({
                           ? room.guestName || `${room.guests} in house`
                           : ROOM_STATUS[room.status].label}
                       </small>
-                      {busy ? <em>{formatMoney(roomTotal(room))}</em> : null}
+                      {busy ? <em>{formatMoney(roomTotal(room), currency)}</em> : null}
                     </button>
                   );
                 })}

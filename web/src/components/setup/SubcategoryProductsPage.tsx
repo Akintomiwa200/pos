@@ -451,7 +451,7 @@ export function SubcategoryProductsPage({ slug }: { slug: string }) {
                     >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={productImageFor(item, item.baseId ? itemsById.get(item.baseId) : undefined)}
+                      src={productImageFor(item, item.baseId ? itemsById.get(item.baseId) : undefined) || undefined}
                       alt=""
                       className="h-10 w-10 shrink-0 rounded-lg object-cover shadow-pos-sm"
                     />

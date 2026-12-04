@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { formatMoney } from "../../lib/types";
+import { useStoreSettings } from "../../lib/use-store-settings";
 import {
   TABLE_STATUS,
   tableTotal,
@@ -36,6 +37,7 @@ export function TablesScreen({
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [seat, setSeat] = useState<FloorTable | null>(null);
   const [guests, setGuests] = useState(2);
+  const { currency } = useStoreSettings();
 
   const visible = tables.filter(
     (table) => filter === "all" || table.status === filter,
@@ -114,7 +116,7 @@ export function TablesScreen({
                           : `${table.seats} seats`}
                       </small>
                       {busy ? (
-                        <em>{formatMoney(tableTotal(table))}</em>
+                        <em>{formatMoney(tableTotal(table), currency)}</em>
                       ) : null}
                     </button>
                   );

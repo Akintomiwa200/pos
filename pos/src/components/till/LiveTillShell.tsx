@@ -1,15 +1,7 @@
-import { useState } from "react";
-import {
-  Car,
-  ChevronDown,
-  Layers,
-  ShoppingCart,
-  UtensilsCrossed,
-  X,
-} from "lucide-react";
+import { Car, ShoppingCart, UtensilsCrossed } from "lucide-react";
 import type { CartLine, CatalogItem } from "../../lib/types";
-import { computeLineTotals, formatMoney } from "../../lib/types";
-import type { StoreSettings, TillDisplayMode } from "../../lib/store-settings";
+import { formatMoney } from "../../lib/types";
+import type { StoreSettings } from "../../lib/store-settings";
 import type { StaffUser } from "../../lib/staff";
 import type { RegisterAction } from "../../lib/register-config";
 import type { ComboView } from "../../lib/combos";
@@ -20,6 +12,7 @@ import { ItemsScreen } from "../../screens/items/ItemsScreen";
 import { CurrentOrder } from "../order/CurrentOrder";
 import { ProfileMenu, type MenuAction } from "../layout/ProfileMenu";
 import { TablesScreen } from "../../screens/tables/TablesScreen";
+import { DisplayModeMenu } from "./DisplayModeMenu";
 
 export type CustomTillVariant = "restro" | "kiosk" | "drive-thru";
 
@@ -31,12 +24,9 @@ export type LiveTillShellProps = {
   combos: ComboView[];
   staff: StaffUser;
   settings: StoreSettings;
-  displayMode: TillDisplayMode;
-  onChangeDisplayMode: (mode: TillDisplayMode) => void;
   onAddItem: (item: CatalogItem) => void;
   onChangeQty: (lineId: string, delta: number) => void;
   onSetQty: (lineId: string, qty: number) => boolean;
-  onRemoveItem: (lineId: string) => void;
   onAddCombo: (combo: ComboView) => void;
   category: string;
   onCategory: (value: string) => void;
@@ -65,20 +55,6 @@ export type LiveTillShellProps = {
   tillName?: string;
 };
 
-const MODE_OPTIONS: Array<{
-  value: TillDisplayMode;
-  name: string;
-  description: string;
-}> = [
-  { value: "split", name: "Split — standard counter", description: "Products and order side by side" },
-  { value: "full-cart", name: "Checkout board", description: "Wide scan-and-pay desk" },
-  { value: "full-items", name: "Product wall", description: "Full catalogue with basket drawer" },
-  { value: "compact", name: "Quick rail", description: "Dense cashier layout" },
-  { value: "restro", name: "Restaurant till", description: "Live table map and item grid" },
-  { value: "kiosk", name: "Self-order kiosk", description: "Touch catalogue with tray" },
-  { value: "drive-thru", name: "Drive-thru", description: "Quick keys with parked orders" },
-];
-
 const VARIANT_COPY: Record<CustomTillVariant, { title: string; heading: string }> = {
   restro: { title: "Restaurant till", heading: "Table order" },
   kiosk: { title: "Self-order", heading: "Your basket" },
@@ -99,12 +75,9 @@ export function LiveTillShell({
   combos,
   staff,
   settings,
-  displayMode,
-  onChangeDisplayMode,
   onAddItem,
   onChangeQty,
   onSetQty,
-  onRemoveItem,
   onAddCombo,
   category,
   onCategory,
@@ -132,16 +105,19 @@ export function LiveTillShell({
   onRecallHold,
   tillName,
 }: LiveTillShellProps) {
-  const [modeOpen, setModeOpen] = useState(false);
-  const [basketOpen, setBasketOpen] = useState(false);
   const Icon = modeIcon(variant);
   const copy = VARIANT_COPY[variant];
   const brand =
     settings.companyLegalName.trim() || settings.storeName.trim() || "techbyte";
-  const totals = computeLineTotals(cart, settings, discountMinor);
-  const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
-  const catalogLayout = variant === "kiosk" ? "wall" : variant === "drive-thru" ? "rail" : "split";
-  const orderLayout = variant === "kiosk" ? "drawer" : variant === "drive-thru" ? "checkout" : "split";
+  const catalogLayout =
+    variant === "drive-thru" ? "rail" : "split";
+  const orderLayout = variant === "drive-thru" ? "rail" : "split";
+  const activeTable = tables.find((table) => table.id === activeTableId);
+  const orderLabel = activeTable
+    ? `Table ${activeTable.name} · ${activeTable.guests} guest${
+        activeTable.guests === 1 ? "" : "s"
+      }`
+    : "Walk-in";
 
   const catalogPane = (
     <ItemsScreen
@@ -159,12 +135,14 @@ export function LiveTillShell({
       onCommitQuery={onCommitQuery}
       notice={notice}
       layout={catalogLayout}
+      showModePicker={false}
     />
   );
 
   const orderPane = (
     <CurrentOrder
       staff={staff}
+      tableLabel={orderLabel}
       lines={cart}
       discountMinor={discountMinor}
       promotion={promotion}
@@ -198,41 +176,8 @@ export function LiveTillShell({
           </span>
         </div>
         <div className="live-till-top-actions">
+          <DisplayModeMenu />
           <ProfileMenu user={staff} onAction={onMenuAction} />
-          <div className="filter-wrap">
-            <button
-              type="button"
-              className="live-till-mode-btn"
-              aria-expanded={modeOpen}
-              aria-haspopup="menu"
-              onClick={() => setModeOpen((open) => !open)}
-            >
-              <Layers size={15} />
-              Mode
-              <ChevronDown size={13} />
-            </button>
-            {modeOpen ? (
-              <div className="mode-menu" role="menu">
-                <div className="mode-menu-header">Display mode</div>
-                {MODE_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={displayMode === option.value}
-                    className={`mode-option ${displayMode === option.value ? "active" : ""}`}
-                    onClick={() => {
-                      onChangeDisplayMode(option.value);
-                      setModeOpen(false);
-                    }}
-                  >
-                    <span className="mode-name">{option.name}</span>
-                    <span className="mode-desc">{option.description}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
         </div>
       </header>
 
@@ -256,84 +201,43 @@ export function LiveTillShell({
           </aside>
         )}
         <section className="live-till-catalog">{catalogPane}</section>
-        {variant !== "kiosk" && <aside className="live-till-order">{orderPane}</aside>}
-      </div>
-
-      {variant === "kiosk" && (
-        <>
-          <button
-            type="button"
-            className="live-till-tray"
-            onClick={() => setBasketOpen(true)}
-          >
-            <ShoppingCart size={20} strokeWidth={2} />
-            <span>
-              {itemCount} item{itemCount === 1 ? "" : "s"}
-            </span>
-            <strong>{formatMoney(totals.totalMinor, settings.currency)}</strong>
-          </button>
-          {basketOpen && (
-            <div
-              className="live-till-scrim"
-              onClick={() => setBasketOpen(false)}
-              role="presentation"
-            >
-              <div
-                className="live-till-drawer"
-                onClick={(event) => event.stopPropagation()}
-                role="dialog"
-                aria-label="Basket"
-              >
-                <button
-                  type="button"
-                  className="live-till-drawer-close"
-                  aria-label="Close basket"
-                  onClick={() => setBasketOpen(false)}
-                >
-                  <X size={18} />
-                </button>
-                {orderPane}
-              </div>
+        <aside className="live-till-order">{orderPane}</aside>
+        {variant === "drive-thru" && (
+          <div className="live-till-queue" aria-label="Parked orders">
+            <span className="live-till-queue-title">Parked orders</span>
+            <div className="live-till-queue-items">
+              {holds.length ? (
+                holds.map((hold) => (
+                  <div className="live-till-queue-chip" key={hold.id}>
+                    <span className="live-till-queue-name">{hold.name}</span>
+                    <span className="live-till-queue-meta">
+                      {hold.lines.reduce(
+                        (sum, line) => sum + line.unitPriceMinor * line.quantity,
+                        0,
+                      ) > 0
+                        ? formatMoney(
+                            hold.lines.reduce(
+                              (sum, line) => sum + line.unitPriceMinor * line.quantity,
+                              0,
+                            ),
+                            settings.currency,
+                          )
+                        : "Empty"}
+                    </span>
+                    {onRecallHold ? (
+                      <button type="button" onClick={() => onRecallHold(hold)}>
+                        Recall
+                      </button>
+                    ) : null}
+                  </div>
+                ))
+              ) : (
+                <span className="live-till-queue-empty">No parked orders</span>
+              )}
             </div>
-          )}
-        </>
-      )}
-
-      {variant === "drive-thru" && (
-        <div className="live-till-queue" aria-label="Parked orders">
-          <span className="live-till-queue-title">Parked orders</span>
-          <div className="live-till-queue-items">
-            {holds.length ? (
-              holds.map((hold) => (
-                <div className="live-till-queue-chip" key={hold.id}>
-                  <span className="live-till-queue-name">{hold.name}</span>
-                  <span className="live-till-queue-meta">
-                    {hold.lines.reduce(
-                      (sum, line) => sum + line.unitPriceMinor * line.quantity,
-                      0,
-                    ) > 0
-                      ? formatMoney(
-                          hold.lines.reduce(
-                            (sum, line) => sum + line.unitPriceMinor * line.quantity,
-                            0,
-                          ),
-                          settings.currency,
-                        )
-                      : "Empty"}
-                  </span>
-                  {onRecallHold ? (
-                    <button type="button" onClick={() => onRecallHold(hold)}>
-                      Recall
-                    </button>
-                  ) : null}
-                </div>
-              ))
-            ) : (
-              <span className="live-till-queue-empty">No parked orders</span>
-            )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

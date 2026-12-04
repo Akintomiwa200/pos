@@ -1,18 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ChevronDown, ChevronRight, Filter, Layers, Plus, Search, X } from "lucide-react";
+import { ChevronRight, Filter, Plus, Search, X } from "lucide-react";
 import type { CatalogItem } from "../../lib/types";
 import { formatMoney, sellPrice } from "../../lib/types";
 import { formatPricePer, formatStock } from "../../lib/units";
 import { findCatalogByCode } from "../../lib/catalog";
-import { DISPLAY_MODE_OPTIONS } from "../../lib/display-modes";
 import type { ComboView } from "../../lib/combos";
 import { groupIntoFamilies } from "../../lib/variants";
-import {
-  normalizeBarcode,
-  patchStoreSettings,
-  type StoreSettings,
-} from "../../lib/store-settings";
+import { normalizeBarcode } from "../../lib/store-settings";
 import { useStoreSettings } from "../../lib/use-store-settings";
+import { DisplayModeMenu } from "../../components/till/DisplayModeMenu";
 import type { RegisterQuickButton } from "../../lib/register-config";
 
 type StockFilter = "all" | "in" | "low" | "out";
@@ -53,6 +49,8 @@ type Props = {
   notice?: string;
   /** Visual expression tied to the till display mode. */
   layout?: "split" | "wall" | "rail";
+  /** The specialist tills render their own mode picker in the top bar. */
+  showModePicker?: boolean;
 };
 
 type PriceBand = { lowMax: number; highMax: number };
@@ -111,12 +109,12 @@ export function ItemsScreen({
   onCommitQuery,
   notice,
   layout = "split",
+  showModePicker = true,
 }: Props) {
   const settings = useStoreSettings();
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [filterCategories, setFilterCategories] = useState<string[] | null>(null);
   const [stock, setStock] = useState<StockFilter>("all");
   const [price, setPrice] = useState<PriceFilter>("all");
@@ -422,53 +420,7 @@ export function ItemsScreen({
             placeholder="Type name, SKU, or barcode"
           />
         </form>
-        <div className="filter-wrap" style={{ position: "relative" }}>
-          <button
-            className="nav-btn"
-            type="button"
-            title="Display mode"
-            aria-label="Display mode"
-            aria-expanded={modeMenuOpen}
-            aria-haspopup="menu"
-            onClick={() => setModeMenuOpen((o) => !o)}
-            style={{ width: "auto", padding: "0 10px", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 5 }}
-          >
-            <Layers size={15} />
-            <span>Mode</span>
-            <ChevronDown size={13} />
-          </button>
-          {modeMenuOpen && (
-            <div className="mode-menu" role="menu" aria-label="Display mode">
-              <div className="mode-menu-header">Display mode</div>
-              {[
-                { value: "split", name: "Split — standard counter", description: "Products and order side by side" },
-                { value: "full-cart", name: "Checkout board", description: "Wide scan-and-pay desk" },
-                { value: "full-items", name: "Product wall", description: "Full catalogue with basket drawer" },
-                { value: "compact", name: "Quick rail", description: "Dense cashier layout" },
-                { value: "restro", name: "Restaurant till", description: "Live table map and item grid" },
-                { value: "kiosk", name: "Self-order kiosk", description: "Touch catalogue with tray" },
-                { value: "drive-thru", name: "Drive-thru", description: "Quick keys with parked orders" },
-              ].map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={settings.displayMode === option.value}
-                  className={`mode-option ${settings.displayMode === option.value ? "active" : ""}`}
-                  onClick={() => {
-                    patchStoreSettings({
-                      displayMode: option.value as StoreSettings["displayMode"],
-                    });
-                    setModeMenuOpen(false);
-                  }}
-                >
-                  <span className="mode-name">{option.name}</span>
-                  <span className="mode-desc">{option.description}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        {showModePicker ? <DisplayModeMenu /> : null}
         <div className="filter-wrap" ref={panelRef}>
           <button
             className={`nav-btn ${filterOpen || activeFilters.length ? "filter-on" : ""}`}
@@ -514,7 +466,7 @@ export function ItemsScreen({
 
               <p className="filter-label">Price</p>
               <div className="filter-chips">
-                {PRICE_OPTIONS.map((row) => (
+                {priceOptions.map((row) => (
                   <button
                     key={row.id}
                     type="button"
@@ -721,7 +673,7 @@ export function ItemsScreen({
                 <div className="card-body">
                   <strong className="card-name">{combo.name}</strong>
                   <div className="price">
-                    {formatMoney(combo.priceMinor)}
+                    {formatMoney(combo.priceMinor, settings.currency)}
                     <span className="price-unit"> per set</span>
                   </div>
                   <div
@@ -780,7 +732,7 @@ export function ItemsScreen({
                   <div className="card-body">
                     <strong className="card-name">{item.name}</strong>
                     <div className="price">
-                      {formatMoney(sellPrice(item, branchId))}
+                      {formatMoney(sellPrice(item, branchId), settings.currency)}
                       <span className="price-unit">
                         {" "}
                         {formatPricePer(item.unit ?? "each", item.unitLabel)}

@@ -672,6 +672,16 @@ export class ConsoleController {
     return saved;
   }
 
+  /**
+   * A paired till may publish its display mode. This is a single, whitelisted
+   * preference so the register picker and the HQ layout selector stay in sync
+   * without granting the till general settings access.
+   */
+  @Post("setup/settings/display-mode")
+  async saveDisplayMode(@Body() body: { displayMode?: string }) {
+    return this.setup.saveSettings({ displayMode: body.displayMode as HqOrgSettings["displayMode"] });
+  }
+
   @Get("setup/data")
   async data() {
     const counts = await this.setup.counts();

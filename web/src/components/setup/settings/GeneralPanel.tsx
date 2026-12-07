@@ -29,6 +29,7 @@ import {
 import type { HqCompany, HqOrgSettings } from "@/lib/hq-setup";
 import { settingsFieldClass, type SettingsFieldErrors } from "@/lib/settings-validation";
 import type { SettingsSectionId } from "@/lib/settings-access";
+import { useAppearance } from "@/components/ThemeProvider";
 import {
   CURRENCIES,
   LANGUAGES,
@@ -180,6 +181,7 @@ export function GeneralPanel({
   granted,
   orgLinks,
   onLiveChange,
+  onThemeChange,
   onSave,
   onNavigate,
 }: {
@@ -191,9 +193,12 @@ export function GeneralPanel({
   granted: Set<string>;
   orgLinks: ReadonlyArray<GeneralOrgLink>;
   onLiveChange: (next: HqOrgSettings) => void;
+  /** Theme changes apply immediately through the shared ThemeProvider. */
+  onThemeChange: (next: HqOrgSettings) => void;
   onSave: () => void;
   onNavigate: (section: SettingsSectionId) => void;
 }) {
+  const { setPreference } = useAppearance();
   const samples = useMemo(() => {
     const languageLabel = LANGUAGES.find((row) => row.value === draft.language)?.label ?? draft.language;
     const currencyLabel = CURRENCIES.find((row) => row.value === draft.currency)?.label ?? draft.currency;
@@ -424,7 +429,10 @@ export function GeneralPanel({
                 key={id}
                 type="button"
                 aria-pressed={on}
-                onClick={() => onLiveChange({ ...draft, uiTheme: id })}
+                onClick={() => {
+                  setPreference(id);
+                  onThemeChange({ ...draft, uiTheme: id });
+                }}
                 className={`rounded-[18px] border px-4 py-4 text-left transition ${
                   on
                     ? "border-pos-primary bg-pos-primary/10 shadow-pos-sm"

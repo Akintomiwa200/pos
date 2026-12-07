@@ -325,6 +325,7 @@ export function SettingsManager() {
               granted={granted}
               orgLinks={ORG_LINKS}
               onLiveChange={onLiveChange}
+              onThemeChange={(next) => setSettingsLocal(next)}
               onSave={() => void persist(draft)}
               onNavigate={go}
             />

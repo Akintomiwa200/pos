@@ -10,13 +10,17 @@ export type LiveOrdersEvent = {
 };
 
 /** Real-time purchase documents (orders, invoices, returns) via SSE `/api/orders/stream`. */
-export function useLiveOrders(kind?: DocKind) {
+export function useLiveOrders(kind?: DocKind | DocKind[]) {
   const [docs, setDocs] = useState<TradeDoc[]>([]);
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
 
+  const kinds = kind === undefined ? null : Array.isArray(kind) ? kind : [kind];
+  const kindKey = kinds ? kinds.join(",") : "*";
+
   useEffect(() => {
     let cancelled = false;
+    const activeKinds = kindKey === "*" ? null : (kindKey.split(",") as DocKind[]);
     const source = new EventSource("/api/orders/stream");
 
     source.onopen = () => {
@@ -29,17 +33,25 @@ export function useLiveOrders(kind?: DocKind) {
       try {
         const payload = JSON.parse(event.data) as LiveOrdersEvent;
         if (cancelled || payload.type !== "snapshot") return;
-        setDocs(kind ? payload.docs.filter((doc) => doc.kind === kind) : payload.docs);
+        setDocs(
+          activeKinds
+            ? payload.docs.filter((doc) => activeKinds.includes(doc.kind))
+            : payload.docs,
+        );
         setReady(true);
       } catch {
         // ignore malformed frames
       }
     };
 
-    void listDocs(kind ?? "purchase-order")
-      .then((rows) => {
+    void Promise.all(
+      (activeKinds ?? ["purchase-order"]).map((entry) =>
+        listDocs(entry).catch(() => [] as TradeDoc[]),
+      ),
+    )
+      .then((groups) => {
         if (cancelled) return;
-        setDocs(rows);
+        setDocs(groups.flat());
         setReady(true);
       })
       .catch(() => {
@@ -50,7 +62,7 @@ export function useLiveOrders(kind?: DocKind) {
       cancelled = true;
       source.close();
     };
-  }, [kind]);
+  }, [kindKey]);
 
   return { docs, live, ready, setDocs };
 }

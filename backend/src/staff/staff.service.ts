@@ -440,8 +440,8 @@ export class StaffService {
     if (value === "") {
       delete extras.tillPin;
     } else {
-      if (!/^\d{4,10}$/.test(value)) {
-        throw new BadRequestException("PIN must be 4 to 10 digits.");
+      if (!/^\d{4,6}$/.test(value)) {
+        throw new BadRequestException("PIN must be 4 to 6 digits.");
       }
       extras.tillPin = value;
     }
@@ -459,8 +459,8 @@ export class StaffService {
   /** Set or clear a PIN for a company staff member. */
   private async writePinFor(target: StaffUser, pin: string | null | undefined) {
     const value = pin === null || pin === undefined ? "" : String(pin).trim();
-    if (value !== "" && !/^\d{4,10}$/.test(value)) {
-      throw new BadRequestException("PIN must be 4 to 10 digits.");
+    if (value !== "" && !/^\d{4,6}$/.test(value)) {
+      throw new BadRequestException("PIN must be 4 to 6 digits.");
     }
     const store = await this.pinStore();
     if (value === "") delete store[target.id];

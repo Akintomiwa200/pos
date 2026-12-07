@@ -38,6 +38,7 @@ import {
   fieldClass,
   secondaryButtonClass,
 } from "@/components/setup/SetupChrome";
+import { PinInput } from "@/components/ui/PinInput";
 import { settingsFieldClass } from "@/lib/settings-validation";
 import { SettingRow, SettingsCard } from "./settings-ui";
 
@@ -141,8 +142,8 @@ export function SecurityPanel({
     event.preventDefault();
     if (!session?.token || !pinTarget) return;
     const value = pin.trim();
-    if (!/^\d{4,10}$/.test(value)) {
-      toast.error("PIN must be 4 to 10 digits.");
+    if (!/^\d{4,6}$/.test(value)) {
+      toast.error("PIN must be 4 to 6 digits.");
       return;
     }
     if (value !== pinConfirm.trim()) {
@@ -346,7 +347,7 @@ export function SecurityPanel({
       <SettingsCard
         id="till-pin"
         title="Till PIN setup · current user"
-        copy="Set or clear your own 4–10 digit till PIN. Your active HQ role controls what this PIN can authorise."
+        copy="Set or clear your own till PIN (4–6 digits). Your active HQ role controls what this PIN can authorise."
       >
         <form className="space-y-3 px-5 py-5 sm:px-6" onSubmit={(event) => void onPinSave(event)}>
           <div className="rounded-[16px] border border-pos-border bg-pos-surface-muted/50 px-4 py-3">
@@ -400,33 +401,29 @@ export function SecurityPanel({
             )}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="New PIN">
-              <input
-                className={fieldClass}
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className="mb-2 block text-[13px] font-medium text-pos-ink">New PIN</p>
+              <PinInput
+                ariaLabel="New PIN"
                 value={pin}
-                onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 10))}
-                placeholder="4–10 digits"
-                required
+                onChange={setPin}
+                length={6}
+                minLength={4}
+                disabled={pinBusy || !pinTarget}
               />
-            </Field>
-            <Field label="Confirm PIN">
-              <input
-                className={fieldClass}
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
+            </div>
+            <div>
+              <p className="mb-2 block text-[13px] font-medium text-pos-ink">Confirm PIN</p>
+              <PinInput
+                ariaLabel="Confirm PIN"
                 value={pinConfirm}
-                onChange={(event) =>
-                  setPinConfirm(event.target.value.replace(/\D/g, "").slice(0, 10))
-                }
-                placeholder="Repeat PIN"
-                required
+                onChange={setPinConfirm}
+                length={6}
+                minLength={4}
+                disabled={pinBusy || !pinTarget}
               />
-            </Field>
+            </div>
           </div>
           <p className="text-[12px] text-pos-ink-faint">
             Cashier: sign-in only. Supervisor: overrides, returns, discounts and reports. Admin and

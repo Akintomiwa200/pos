@@ -1,4 +1,5 @@
 import { DepartmentPage } from "@/components/DepartmentPage";
+import { CustomerDetailPage } from "@/components/setup/customers/CustomerDetail";
 import {
   CustomerCreditRulesManager,
   CustomerCreditsManager,
@@ -32,6 +33,8 @@ export default async function SetupCustomersPage({
   if (key === "gift-cards") return <GiftCardsManager />;
   if (key === "gift-batches") return <GiftBatchesManager />;
   if (key === "import") return <CustomerImportManager />;
+
+  if (slug.length === 1) return <CustomerDetailPage id={slug[0]} />;
 
   return (
     <DepartmentPage

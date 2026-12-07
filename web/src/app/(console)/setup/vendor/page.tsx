@@ -1,5 +1,5 @@
-import { DirectoryManager } from "@/components/setup/DirectoryManager";
+import { VendorListManager } from "@/components/setup/vendors/VendorManagers";
 
 export default function SetupVendorListPage() {
-  return <DirectoryManager configKey="vendor" />;
+  return <VendorListManager />;
 }

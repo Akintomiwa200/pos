@@ -7,8 +7,6 @@ import {
   ArrowLeft,
   AtSign,
   Briefcase,
-  Eye,
-  EyeOff,
   KeyRound,
   Mail,
   Pencil,
@@ -38,6 +36,7 @@ import {
   fieldClass,
   secondaryButtonClass,
 } from "@/components/setup/SetupChrome";
+import { PinInput } from "@/components/ui/PinInput";
 import { AccountFormSheet } from "./AccountFormSheet";
 import {
   PersonAvatar,
@@ -67,7 +66,6 @@ export function AccountProfile({ accountId }: { accountId: string }) {
   const [pinRoster, setPinRoster] = useState<TillStaffMember[]>([]);
   const [pinValue, setPinValue] = useState("");
   const [pinConfirm, setPinConfirm] = useState("");
-  const [pinVisible, setPinVisible] = useState(false);
   const [pinBusy, setPinBusy] = useState(false);
 
   const canManagePin =
@@ -162,8 +160,8 @@ export function AccountProfile({ accountId }: { accountId: string }) {
     event.preventDefault();
     if (!session?.token || pinTarget === "") return;
     const value = pinValue.trim();
-    if (!/^\d{4,10}$/.test(value)) {
-      toast.error("Till PIN must be 4 to 10 digits.");
+    if (!/^\d{4,6}$/.test(value)) {
+      toast.error("Till PIN must be 4 to 6 digits.");
       return;
     }
     if (value !== pinConfirm) {
@@ -406,56 +404,34 @@ export function AccountProfile({ accountId }: { accountId: string }) {
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
-                    <label className="block flex-1">
+                  <div className="space-y-3">
+                    <label className="block">
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-pos-ink-muted">
-                        PIN
+                        New PIN
                       </span>
-                      <span className="relative block">
-                        <input
-                          type={pinVisible ? "text" : "password"}
-                          className={`${fieldClass} pr-10`}
-                          value={pinValue}
-                          onChange={(event) =>
-                            setPinValue(
-                              event.target.value.replace(/[^\d]/g, "").slice(0, 10),
-                            )
-                          }
-                          inputMode="numeric"
-                          maxLength={10}
-                          placeholder={pinTarget ? "4–10 digits" : "Select staff first"}
-                          disabled={!canManagePin || pinTarget === "" || pinBusy}
-                          aria-label="Till PIN"
-                        />
-                        <button
-                          type="button"
-                          className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-pos-ink-faint hover:bg-pos-surface hover:text-pos-ink"
-                          onClick={() => setPinVisible((value) => !value)}
-                          aria-label={pinVisible ? "Hide PIN" : "Show PIN"}
-                        >
-                          {pinVisible ? <EyeOff size={15} /> : <Eye size={15} />}
-                        </button>
-                      </span>
+                      <PinInput
+                        ariaLabel="New till PIN"
+                        value={pinValue}
+                        onChange={setPinValue}
+                        length={6}
+                        minLength={4}
+                        disabled={!canManagePin || pinTarget === "" || pinBusy}
+                        className="mt-2"
+                      />
                     </label>
 
-                    <label className="block flex-1">
+                    <label className="block">
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-pos-ink-muted">
-                        Confirm
+                        Confirm PIN
                       </span>
-                      <input
-                        type={pinVisible ? "text" : "password"}
-                        className={fieldClass}
+                      <PinInput
+                        ariaLabel="Confirm till PIN"
                         value={pinConfirm}
-                        onChange={(event) =>
-                          setPinConfirm(
-                            event.target.value.replace(/[^\d]/g, "").slice(0, 10),
-                          )
-                        }
-                        inputMode="numeric"
-                        maxLength={10}
-                        placeholder="Repeat PIN"
+                        onChange={setPinConfirm}
+                        length={6}
+                        minLength={4}
                         disabled={!canManagePin || pinTarget === "" || pinBusy}
-                        aria-label="Confirm cashier PIN"
+                        className="mt-2"
                       />
                     </label>
                   </div>

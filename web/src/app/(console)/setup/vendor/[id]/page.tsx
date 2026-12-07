@@ -1,4 +1,4 @@
-import { VendorDetailPage } from "@/components/setup/DirectoryDetail";
+import { VendorDetailPage } from "@/components/setup/vendors/VendorDetail";
 
 export default async function SetupVendorDetailPage({
   params,

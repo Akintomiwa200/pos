@@ -417,6 +417,26 @@ const CUSTOMER_NAV: NavNode[] = [
   },
 ];
 
+const VENDOR_NAV: NavNode[] = [
+  { id: "vendor-list", label: "All Vendors", href: "/setup/vendor" },
+  { id: "vendor-payables", label: "Payables", href: "/reports/ledger/vendor" },
+  { id: "vendor-import", label: "Import", href: "/setup/vendor/import" },
+  {
+    id: "vendor-reports",
+    label: "Reports",
+    children: [
+      { id: "vendor-report-balance", label: "Balance", href: "/reports/balance/vendor" },
+      { id: "vendor-report-ledger", label: "Ledger", href: "/reports/ledger/vendor" },
+      { id: "vendor-report-trail", label: "Trail", href: "/reports/trail/vendor" },
+      {
+        id: "vendor-report-performance",
+        label: "Supplier Performance",
+        href: "/reports/purchases/suppliers",
+      },
+    ],
+  },
+];
+
 const SUPPORT_NAV: NavNode[] = [
   { id: "support-overview", label: "Overview", href: "/crm/overview" },
   { id: "support-contacts", label: "Contacts", href: "/crm/contacts" },
@@ -751,7 +771,7 @@ export const ACCESS_NAV: NavSection[] = [
       { id: "customer", label: "Customers", icon: User, children: CUSTOMER_NAV },
       { id: "support", label: "Support", icon: LifeBuoy, children: SUPPORT_NAV },
       { id: "chat", label: "Chat", icon: MessageSquare, href: "/chat" },
-      { id: "vendor", label: "Vendor", icon: Building2, href: "/setup/vendor" },
+      { id: "vendor", label: "Vendors", icon: Building2, children: VENDOR_NAV },
       {
         id: "sales-rep",
         label: "Sales Representative",
@@ -1112,7 +1132,7 @@ export const NAV: NavSection[] = [
       { id: "chat", label: "Chat", icon: MessageSquare, href: "/chat" },
       { id: "support", label: "Support", icon: LifeBuoy, children: SUPPORT_NAV },
       { id: "customer", label: "Customers", icon: User, children: CUSTOMER_NAV },
-      { id: "vendor", label: "Vendors", icon: Building2, href: "/setup/vendor" },
+      { id: "vendor", label: "Vendors", icon: Building2, children: VENDOR_NAV },
       { id: "staff", label: "Staff", icon: UserRound, href: "/setup/staff" },
       {
         id: "sales-rep",

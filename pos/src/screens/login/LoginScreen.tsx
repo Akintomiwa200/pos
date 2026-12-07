@@ -72,7 +72,7 @@ export function LoginScreen({ onLogin, banner }: Props) {
         return;
       }
       if (/^\d$/.test(event.key)) {
-        setPin((current) => (current.length >= 4 ? current : current + event.key));
+        setPin((current) => (current.length >= 6 ? current : current + event.key));
       }
     }
     window.addEventListener("keydown", onKey);
@@ -118,7 +118,7 @@ export function LoginScreen({ onLogin, banner }: Props) {
       setPin((current) => current.slice(0, -1));
       return;
     }
-    setPin((current) => (current.length >= 4 ? current : current + key));
+    setPin((current) => (current.length >= 6 ? current : current + key));
   }
 
   return (
@@ -181,7 +181,7 @@ export function LoginScreen({ onLogin, banner }: Props) {
                 ) : null}
               </div>
               <div className="cashier-pin-dots" aria-hidden="true">
-                {Array.from({ length: 4 }, (_, index) => (
+                {Array.from({ length: 6 }, (_, index) => (
                   <span key={index} className={pin.length > index ? "on" : ""} />
                 ))}
               </div>

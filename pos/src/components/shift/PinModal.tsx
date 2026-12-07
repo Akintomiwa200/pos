@@ -43,7 +43,7 @@ export function PinModal({
       setPin((current) => current.slice(0, -1));
       return;
     }
-    setPin((current) => (current.length >= 4 ? current : current + key));
+    setPin((current) => (current.length >= 6 ? current : current + key));
   }
 
   return (
@@ -56,7 +56,7 @@ export function PinModal({
         <h3>{title}</h3>
         <p className="shift-modal-copy">{subtitle}</p>
         <div className="pin-slots" aria-hidden="true">
-          {Array.from({ length: 4 }, (_, index) => (
+          {Array.from({ length: 6 }, (_, index) => (
             <span key={index} className={pin.length > index ? "on" : ""}>
               {pin.length > index ? "•" : ""}
             </span>

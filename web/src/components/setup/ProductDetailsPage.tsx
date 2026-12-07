@@ -259,6 +259,8 @@ export function ProductDetailsPage({ id }: { id: string }) {
   const [purchaseDocs, setPurchaseDocs] = useState<TradeDoc[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [activityFilter, setActivityFilter] = useState("all");
+  const [dateMode, setDateMode] = useState<"day" | "range" | "all">("day");
+  const [activityDay, setActivityDay] = useState(() => new Date().toISOString().slice(0, 10));
   const [activityFrom, setActivityFrom] = useState("");
   const [activityTo, setActivityTo] = useState("");
 
@@ -410,20 +412,29 @@ export function ProductDetailsPage({ id }: { id: string }) {
 
   const filteredActivity = useMemo(() => {
     const group = ACTIVITY_GROUPS.find((row) => row.id === activityFilter);
-    const from = activityFrom ? new Date(`${activityFrom}T00:00:00`).getTime() : null;
-    const to = activityTo ? new Date(`${activityTo}T23:59:59.999`).getTime() : null;
+    const fromDay =
+      dateMode === "day"
+        ? activityDay
+        : dateMode === "range"
+          ? activityFrom
+          : "";
+    const toDay =
+      dateMode === "day" ? activityDay : dateMode === "range" ? activityTo : "";
     return activity
       .filter((event) => {
         if (group?.kinds && !group.kinds.includes(event.kind)) return false;
-        const at = new Date(event.at).getTime();
-        if (from !== null && at < from) return false;
-        if (to !== null && at > to) return false;
+        const day = event.at.slice(0, 10);
+        if (fromDay && day < fromDay) return false;
+        if (toDay && day > toDay) return false;
         return true;
       })
       .slice(0, 100);
-  }, [activity, activityFilter, activityFrom, activityTo]);
+  }, [activity, activityFilter, dateMode, activityDay, activityFrom, activityTo]);
 
-  const activityFiltered = activityFilter !== "all" || Boolean(activityFrom) || Boolean(activityTo);
+  const activityFiltered =
+    activityFilter !== "all" ||
+    (dateMode === "day" && Boolean(activityDay)) ||
+    (dateMode === "range" && Boolean(activityFrom || activityTo));
 
   const salesByItem = useMemo(() => {
     if (!sales.length) return null;
@@ -843,25 +854,61 @@ export function ProductDetailsPage({ id }: { id: string }) {
                 </option>
               ))}
             </select>
-            <div className="flex h-9 shrink-0 items-center rounded-lg border border-pos-border/70">
+            {dateMode === "day" ? (
               <input
-                aria-label="From date"
+                aria-label="Activity date"
                 type="date"
-                className="h-full w-[8.5rem] bg-transparent px-2.5 text-[13px] text-pos-ink outline-none [color-scheme:light] dark:[color-scheme:dark]"
-                value={activityFrom}
-                max={activityTo || undefined}
-                onChange={(event) => setActivityFrom(event.target.value)}
+                className="h-9 w-[9.5rem] shrink-0 rounded-lg border border-pos-border/70 bg-transparent px-2.5 text-[13px] text-pos-ink outline-none transition focus:border-pos-primary/40 [color-scheme:light] dark:[color-scheme:dark]"
+                value={activityDay}
+                onChange={(event) => setActivityDay(event.target.value)}
               />
-              <span className="text-[12px] text-pos-ink-faint">–</span>
+            ) : dateMode === "range" ? (
+              <div className="flex h-9 shrink-0 items-center rounded-lg border border-pos-border/70">
+                <input
+                  aria-label="From date"
+                  type="date"
+                  className="h-full w-[8.5rem] bg-transparent px-2.5 text-[13px] text-pos-ink outline-none [color-scheme:light] dark:[color-scheme:dark]"
+                  value={activityFrom}
+                  max={activityTo || undefined}
+                  onChange={(event) => setActivityFrom(event.target.value)}
+                />
+                <span className="text-[12px] text-pos-ink-faint">–</span>
+                <input
+                  aria-label="To date"
+                  type="date"
+                  className="h-full w-[8.5rem] bg-transparent px-2.5 text-[13px] text-pos-ink outline-none [color-scheme:light] dark:[color-scheme:dark]"
+                  value={activityTo}
+                  min={activityFrom || undefined}
+                  onChange={(event) => setActivityTo(event.target.value)}
+                />
+              </div>
+            ) : null}
+            <label
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition ${
+                dateMode === "range"
+                  ? "border-pos-primary/30 bg-pos-primary/5 text-pos-ink"
+                  : "border-pos-border/70 text-pos-ink-muted hover:bg-pos-surface-muted/60"
+              }`}
+            >
               <input
-                aria-label="To date"
-                type="date"
-                className="h-full w-[8.5rem] bg-transparent px-2.5 text-[13px] text-pos-ink outline-none [color-scheme:light] dark:[color-scheme:dark]"
-                value={activityTo}
-                min={activityFrom || undefined}
-                onChange={(event) => setActivityTo(event.target.value)}
+                type="checkbox"
+                className="h-3.5 w-3.5 accent-pos-primary"
+                checked={dateMode === "range"}
+                onChange={(event) => setDateMode(event.target.checked ? "range" : "day")}
               />
-            </div>
+              Range
+            </label>
+            <button
+              type="button"
+              className={`h-9 shrink-0 rounded-lg border px-2.5 text-[12px] font-medium transition ${
+                dateMode === "all"
+                  ? "border-pos-primary/30 bg-pos-primary/5 text-pos-ink"
+                  : "border-pos-border/70 text-pos-ink-muted hover:bg-pos-surface-muted/60"
+              }`}
+              onClick={() => setDateMode(dateMode === "all" ? "day" : "all")}
+            >
+              All dates
+            </button>
             {activityFiltered ? (
               <button
                 type="button"
@@ -870,6 +917,8 @@ export function ProductDetailsPage({ id }: { id: string }) {
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-pos-ink-faint transition hover:bg-pos-surface-muted hover:text-pos-ink"
                 onClick={() => {
                   setActivityFilter("all");
+                  setDateMode("all");
+                  setActivityDay("");
                   setActivityFrom("");
                   setActivityTo("");
                 }}
